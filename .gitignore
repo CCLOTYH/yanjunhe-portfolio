@@ -50,3 +50,6 @@ next-env.d.ts
 
 # local json backups taken before db migration
 /backups/
+node_modules/
+dist/
+.env
