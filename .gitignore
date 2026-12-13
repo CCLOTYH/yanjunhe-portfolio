@@ -47,3 +47,6 @@ yarn-error.log*
 next-env.d.ts
 # milestone data (runtime data)
 /data/milestones.json
+
+# local json backups taken before db migration
+/backups/
