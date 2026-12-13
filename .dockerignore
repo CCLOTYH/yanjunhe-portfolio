@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+backups
+.env
+.env.*
+*.md
+tests
+data/contacts.json
+data/blogs.json
+data/milestones.json

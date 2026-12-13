@@ -10,21 +10,20 @@
     "lint": "eslint",
     "test": "node --test tests/",
     "seed:blogs": "node scripts/seed-blogs.mjs",
-    "contract:emit": "prisma contract emit"
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:migrate": "prisma migrate dev",
+    "db:smoke": "tsx scripts/db-smoke.ts"
   },
   "dependencies": {
-    "@prisma/orm-family-sql": "^8.0.0-rc.28",
-    "@prisma/orm-framework": "^8.0.0-rc.28",
-    "@prisma/orm-postgres": "^8.0.0-rc.28",
-    "@prisma/orm-target-postgres": "^8.0.0-rc.28",
-    "@prisma/orm-toolchain": "^8.0.0-rc.28",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "@types/pg": "^8.23.1",
     "dotenv": "^18.0.10",
     "next": "16.4.6",
     "pg": "^8.23.1",
     "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "temporal-polyfill": "^1.0.9"
+    "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
@@ -33,8 +32,9 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
-    "prisma": "^8.0.0-rc.43",
+    "prisma": "^7.10.1",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
     "typescript": "^5"
   }
 }

@@ -12,8 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Prisma-generated contract output:
-    "src/prisma/**",
+    // Prisma-generated client output:
+    "src/generated/**",
   ]),
 ]);
 
