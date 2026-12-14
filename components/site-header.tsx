@@ -52,6 +52,12 @@ export function SiteHeader() {
             Job Tracker
           </Link>
           <Link
+            href="/explorer"
+            className="font-semibold text-racing-red transition-colors hover:text-racing-orange"
+          >
+            Explorer
+          </Link>
+          <Link
             href="/milestones"
             className="font-semibold text-racing-red transition-colors hover:text-racing-orange"
           >
