@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { MenuPreviewPanel, type MenuPreviewContent } from "@/components/menu-preview-panel";
+import type { RadarDimension } from "@/components/capability-radar";
 
 type MenuLink = {
   number: string;
@@ -54,13 +55,49 @@ const SECTIONS: MenuSection[] = [
   },
 ];
 
+const RADAR_PROFILES: Record<string, RadarDimension[]> = {
+  about: [
+    { label: "Education", value: 90 },
+    { label: "Analytics", value: 86 },
+    { label: "Engineering", value: 78 },
+    { label: "Design", value: 72 },
+    { label: "Communication", value: 88 },
+    { label: "Leadership", value: 74 },
+  ],
+  projects: [
+    { label: "Backend", value: 82 },
+    { label: "Frontend", value: 86 },
+    { label: "Databases", value: 84 },
+    { label: "Data models", value: 88 },
+    { label: "Automation", value: 76 },
+    { label: "Testing", value: 80 },
+  ],
+  experience: [
+    { label: "Delivery", value: 86 },
+    { label: "Analytics", value: 88 },
+    { label: "Teamwork", value: 90 },
+    { label: "Ownership", value: 84 },
+    { label: "Mentoring", value: 72 },
+    { label: "Industry", value: 78 },
+  ],
+};
+
+const SECTION_PROFILES: Record<string, RadarDimension[] | undefined> = {
+  Portfolio: RADAR_PROFILES.about,
+  Projects: RADAR_PROFILES.projects,
+  Tools: RADAR_PROFILES.experience,
+  Management: undefined,
+};
+
 function previewFor(link: MenuLink | null): MenuPreviewContent | null {
   if (!link) return null;
+  const eyebrow = SECTIONS.find((section) => section.links.includes(link))?.eyebrow ?? "Portfolio";
   return {
-    eyebrow: SECTIONS.find((section) => section.links.includes(link))?.eyebrow ?? "Portfolio",
+    eyebrow,
     title: link.label,
     description: link.description,
     href: link.href,
+    profile: SECTION_PROFILES[eyebrow],
   };
 }
 
