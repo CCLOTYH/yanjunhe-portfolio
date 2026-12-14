@@ -1,25 +1,75 @@
 # yanjunhe-portfolio
 
-Personal portfolio website for Yanjun He, Business Analytics graduate student at Santa Clara University. Built with [Next.js](https://nextjs.org) (App Router) and TypeScript for ISBA2438 Assignment 2 and the midterm.
+Personal portfolio website for Yanjun He, Business Analytics graduate student at Santa Clara University. Built with [Next.js](https://nextjs.org) (App Router) and TypeScript for ISBA2438 Assignment 2, the midterm, and the final project.
 
-## Getting Started
+- **Midterm:** JSON-file stores, LocalStorage job tracker, REST milestone manager.
+- **Final:** PostgreSQL + Prisma ORM + Docker Compose; portfolio content
+  (Experience, Project, Skill, Evidence) lives in the database, with an admin
+  content manager and a public Portfolio Explorer.
 
-Requires Node.js 26 (developed and tested on Node v26.13.1).
+## Quick start (fresh clone)
+
+Prerequisites: Node.js ≥ 20 (developed on v26), Docker Desktop (or any Docker engine + Compose v2).
 
 ```bash
-npm install
-npm run dev
-npm run seed:blogs   # optional: create two sample blog posts
+npm install                 # installs dependencies
+npx prisma generate         # generate the Prisma client (output is gitignored)
+cp .env.example .env        # then set DATABASE_URL and ADMIN_API_TOKEN
+npm run db:up               # docker compose up -d db (PostgreSQL 18, persistent volume)
+npm run db:setup            # prisma migrate deploy + prisma db seed (safe, idempotent)
+npm run dev                 # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Production: `npm run build && npm run start`, or run the whole stack in Docker:
+`docker compose up --build` (Next.js on **localhost:3000** + PostgreSQL; see the
+port note below).
+
+## Environment variables
+
+| Variable | Where | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | `.env` (gitignored) | PostgreSQL connection string used by Prisma (app, migrations, seed, tests) |
+| `ADMIN_API_TOKEN` | `.env` (gitignored) | Required by all admin write operations on the final-project APIs; unset = writes disabled (503) |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | `docker-compose.yml` env or `.env` | Compose defaults: `portfolio` / `portfolio_dev` / `portfolio` |
+| `CONTACTS_DATA_DIR` / `BLOGS_DATA_DIR` / `MILESTONES_DATA_DIR` / `PROJECTS_DATA_DIR` | test env only | Redirect legacy JSON stores (used by tests) |
+
+Never commit `.env`. `.env.example` documents every variable with placeholders.
+
+## Docker Compose
+
+`docker compose up --build` starts both services:
+
+- `db` — `postgres:18-alpine`, data on the named volume `portfolio-postgres-data`
+  (survives restarts and rebuilds), healthcheck on `pg_isready`.
+- `app` — multi-stage build (`Dockerfile`, Node 22 alpine, Next.js standalone
+  output), connects to `db` via the compose network, waits for the healthcheck.
+
+**Port 3000 conflict:** the app service binds host port 3000. If a local
+development server is already running there (`npm run dev`), either stop it or
+run the container on another port, e.g.
+`docker compose run -d --rm -p 3001:3000 app`.
+
+## Prisma migrations & seed
+
+- Schema: `prisma/schema.prisma` — models `Experience`, `Project`, `Skill`,
+  `Evidence` (+ `ProjectSkill` join). See
+  [`docs/database-design.md`](docs/database-design.md) for the ERD and rules.
+- `npm run db:migrate` — create/apply a migration in development.
+- `npm run db:setup` — apply all migrations and seed (clean environments).
+- `npm run db:seed` — idempotent seed: **creates missing records only**; it
+  never overwrites existing rows, so admin edits survive a seed rerun. Source
+  data is public portfolio content only (no contacts, no job applications).
+- `npm run db:smoke` — connectivity + raw read/write check.
+- `npm run db:relcheck` — relational query verification.
+- `npm run db:parity` — verify seeded projects still match `data/projects.json`.
 
 ## Routes
 
 - `/` — landing page (hero, about, toolbox, featured work from the project store, contact CTA)
 - `/about-me` — education, industry exhibitions, experience, skills, languages, interests
-- `/projects` — projects listing, read live from the project API storage
+- `/projects` — projects listing, read live from PostgreSQL (Prisma)
 - `/projects/[slug]` — dynamic project detail pages (`force-dynamic`); unknown slugs return 404 via `notFound()`
+- `/explorer` — **final:** public Portfolio Explorer; search projects and explore related Experience, Skills, and Evidence
 - `/contact-me-server-form` — contact page with a Server Action form
 - `/contact-me` — contact page submitting to the contact API (same storage)
 - `/blogs` — public blog list (reads the blog API with `cache: "no-store"`)
@@ -27,9 +77,10 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 - `/blog-posts` — redirects to `/blogs`
 - `/job-tracker` — midterm: job application tracker saved in browser LocalStorage
 - `/milestones` — midterm: project milestone manager (REST API + server-side JSON)
+- `/admin/portfolio` — **final:** admin manager for Experience, Project, Skill, and Evidence + relationship linking (token-protected writes)
 - `/admin/blogs` — admin page to publish, edit, and delete blog posts
 - `/admin/contacts` — midterm: admin page to view, edit, and delete contact submissions
-- `/admin/projects` — midterm: admin page to create, edit, and delete projects
+- `/admin/projects` — admin page to create, edit, and delete projects (now writes to PostgreSQL)
 
 ## Midterm features
 
@@ -65,8 +116,12 @@ Edits are visible on the public pages after a refresh.
 | `/api/contacts` | GET, POST, PATCH, DELETE | `id` query parameter for PATCH/DELETE |
 | `/api/contact` | POST | original single-purpose endpoint (unchanged) |
 | `/api/blogs` | GET, POST, PATCH, DELETE | `slug` query parameter for PATCH/DELETE; slug is stable |
-| `/api/projects` | GET, POST, PATCH, DELETE | `slug` query parameter; slug and `href` generated on POST, immutable on PATCH |
+| `/api/projects` | GET, POST, PATCH, DELETE | `slug` query parameter; slug and `href` generated on POST, immutable on PATCH — **backed by PostgreSQL via Prisma** |
 | `/api/milestones` | GET, POST, PUT, PATCH, DELETE | `id` query parameter; PUT = full update, PATCH = partial update |
+| `/api/experiences` | GET, POST, PATCH, DELETE | **final:** writes require `ADMIN_API_TOKEN` |
+| `/api/skills` | GET, POST, PATCH, DELETE | **final:** writes require `ADMIN_API_TOKEN` |
+| `/api/evidence` | GET (`?projectId=`, `?skillId=`), POST, PATCH, DELETE | **final:** writes require `ADMIN_API_TOKEN` |
+| `/api/portfolio/projects` | GET (`?q=`, `?skillId=`, `?experienceId=`), POST, PATCH, DELETE | **final:** relationship management (`experienceId`, `skillIds`); writes require `ADMIN_API_TOKEN` |
 
 Semantics shared by all four: valid creates return **201**, updates **200**,
 deletes **200**; missing id/slug **400**; unknown id/slug **404**; invalid
@@ -100,21 +155,20 @@ Both paths share validation and storage:
 
 ## Data storage
 
-| File | Resource | Git |
+| Store | Resource | Backend |
 | --- | --- | --- |
-| `data/contacts.json` | contact submissions | gitignored (personal data) |
-| `data/blogs.json` | blog posts | gitignored (runtime data; reseedable) |
-| `data/milestones.json` | milestones | gitignored (runtime data) |
-| `data/projects.json` | portfolio projects | **committed** (portfolio content, no PII) |
+| PostgreSQL `Project` table | portfolio projects (homepage, `/projects`, `/explorer`, both APIs) | **final:** authoritative source; survives container restarts |
+| PostgreSQL `Experience` / `Skill` / `Evidence` / `ProjectSkill` | final-project portfolio content | authoritative source |
+| `data/projects.json` | seed source for public project content | committed (no PII); parity-checked, not read at runtime |
+| `data/contacts.json` | contact submissions | gitignored (personal data), JSON file |
+| `data/blogs.json` | blog posts | gitignored (runtime data; reseedable), JSON file |
+| `data/milestones.json` | milestones | gitignored (runtime data), JSON file |
+| browser LocalStorage `job-tracker.applications.v1` | job tracker entries | per-browser, unchanged |
 
-All stores live outside `public/` (not web-accessible) and validate strictly
-on read: a missing file starts an empty collection; unreadable, malformed, or
-structurally invalid data is a storage error and is never overwritten. Writes
-go to a temporary file followed by an atomic rename; writes are serialized
-in-process through a promise queue (`queued()` in each store module).
-`data/projects.json` is seeded with the two original projects
-(`c103-last-mile-delivery`, `cc-lot-website`) so their URLs work from a fresh
-clone.
+Legacy JSON stores validate strictly on read and write atomically (temp file +
+rename, in-process write queue). `data/projects.json` remains committed so the
+two original projects (`c103-last-mile-delivery`, `cc-lot-website`) can be
+re-seeded on a fresh database with their URLs intact.
 
 ## Scripts
 
@@ -123,9 +177,38 @@ clone.
 - `npm run build` — create a production build
 - `npm run start` — serve the production build
 - `npm run lint` — run ESLint
-- `npm run test` — run the full test suite (`node --test`)
+- `npm run test` — run the full test suite (`node --test`; DB suites need Docker Postgres running)
+- `npm run db:up` / `db:down` — start/stop the PostgreSQL container
+- `npm run db:migrate` — create/apply a migration (development)
+- `npm run db:setup` — apply migrations + seed (clean environments)
+- `npm run db:seed` — idempotent, non-destructive seed
+- `npm run db:smoke` / `db:relcheck` / `db:parity` — verification scripts
 - `npm run seed:blogs` — create two sample blog posts for testing
 - `npx tsc --noEmit` — TypeScript check
+
+## Testing
+
+`npm run test` runs 114 tests (Node's built-in `node --test`) across nine
+suites: contact storage, the contact API, contact CRUD, the blog API, blog
+CRUD, the milestone API, the project API, job-tracker LocalStorage, and the
+final-project portfolio API (`tests/portfolio-api.test.mjs`).
+
+- **JSON-file suites** use isolated temp directories (`*_DATA_DIR` env vars);
+  real data in `data/` is never read or modified.
+- **Database suites** (`portfolio-api`, `project-api`) need Docker Postgres
+  running. Each creates its own throwaway database (`portfolio_test`,
+  `project_test`), applies migrations automatically, and truncates between
+  tests. They cover admin-token authorization, full CRUD for all four
+  models, relationship linking/unlinking, cascade and set-null behavior,
+  search filters, slug/number generation, validation (422 field errors),
+  and protocol errors (400/404).
+
+## Final project documentation
+
+- [`docs/database-design.md`](docs/database-design.md) — ERD, relationships, keys/constraints, seed policy, security notes, risks
+- [`docs/architecture.md`](docs/architecture.md) — system architecture diagram and the two end-to-end workflows (admin + visitor) with the data path through React → Next.js APIs → Prisma → PostgreSQL
+- [`docs/development-log.md`](docs/development-log.md) — Viber development history, decisions, and debugging evidence for the final project
+- [`docs/submission-checklist.md`](docs/submission-checklist.md) — submission checklist and video demo outline
 
 ## Sample blog posts
 
@@ -157,22 +240,24 @@ round-trips with corrupted-data handling.
 
 - Runtime data files are local to the deploying machine; submissions are not
   emailed, backed up, or replicated.
-- Save serialization is in-process only: correct for a single-server
-  deployment, but multiple app instances could still interleave writes
-  (last-rename-wins).
+- Legacy JSON stores serialize writes in-process only: correct for a
+  single-server deployment, but multiple app instances could still interleave
+  writes (last-rename-wins). PostgreSQL-backed content does not have this issue.
 - The job tracker is per-browser (LocalStorage) and does not sync across
-  devices.
+  devices (deferred for the final project).
+- Admin write protection is a shared-token check, not user accounts/roles.
+- Focus-area search matches case-insensitively by scanning stored values;
+  scalar-list filters in Prisma have no native case-insensitive mode.
 
 ## Development tools
 
 - [Next.js](https://nextjs.org) 16 (App Router), React 19, TypeScript, Tailwind CSS 4
+- PostgreSQL 18 (Docker Compose) + Prisma ORM 7
 - ESLint (`eslint-config-next`) and Node's built-in test runner
 - Developed interactively with the Viber Coding Agent — see
-  [`docs/viber-development-review.md`](docs/viber-development-review.md) for a
-  review of seven real development episodes (theme cache debugging, a styling
-  regression and its fix, contact-storage hardening, the production 200-vs-404
-  issue, test-runner module resolution, a lint fix in the admin page, and the
-  write-queue double-invocation bug found during midterm development)
+  [`docs/viber-development-review.md`](docs/viber-development-review.md)
+  (midterm episodes) and [`docs/development-log.md`](docs/development-log.md)
+  (final-project phases P0.1–P0.6)
 
 ## License
 

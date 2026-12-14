@@ -128,7 +128,7 @@ async function main() {
   for (const item of experiences) {
     await db.experience.upsert({
       where: { org_role: { org: item.org, role: item.role } },
-      update: { type: item.type, period: item.period, summary: item.summary },
+      update: {},
       create: item,
     });
   }
@@ -137,7 +137,7 @@ async function main() {
     for (const name of group.skills) {
       await db.skill.upsert({
         where: { name },
-        update: { category: group.category },
+        update: {},
         create: { name, category: group.category },
       });
     }
@@ -149,17 +149,7 @@ async function main() {
   for (const project of projects) {
     await db.project.upsert({
       where: { slug: project.slug },
-      update: {
-        number: project.number,
-        category: project.category,
-        title: project.title,
-        description: project.description,
-        focusAreas: project.focusAreas,
-        href: project.href,
-        background: project.details?.background ?? null,
-        objectives: project.details?.objectives ?? [],
-        approach: project.details?.approach ?? [],
-      },
+      update: {},
       create: {
         slug: project.slug,
         number: project.number,
@@ -184,12 +174,12 @@ async function main() {
     const dbProject = await db.project.findUniqueOrThrow({ where: { slug: project.slug } });
 
     const link = experienceLinkBySlug[project.slug];
-    await db.project.update({
-      where: { slug: project.slug },
-      data: {
-        experienceId: link ? (experienceByKey.get(`${link.org}|${link.role}`) ?? null) : null,
-      },
-    });
+    if (link && !dbProject.experienceId) {
+      await db.project.update({
+        where: { slug: project.slug },
+        data: { experienceId: experienceByKey.get(`${link.org}|${link.role}`) ?? null },
+      });
+    }
 
     for (const name of projectSkillLinks[project.slug] ?? []) {
       const skillId = skillIdByName.get(name);
