@@ -65,6 +65,11 @@ run the container on another port, e.g.
 
 ## Routes
 
+All pages are reachable from the fullscreen navigation menu (the header's
+**Menu** button): a split-screen overlay with numbered links grouped into
+Portfolio, Projects, Tools, and Management sections, a hover/focus preview
+panel, Escape-to-close, focus management, and reduced-motion support.
+
 - `/` — landing page (hero, about, toolbox, featured work from the project store, contact CTA)
 - `/about-me` — education, industry exhibitions, experience, skills, languages, interests
 - `/projects` — projects listing, read live from PostgreSQL (Prisma)

@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { SiteMenu } from "@/components/site-menu";
+
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-navy/10 bg-white/85 backdrop-blur">
@@ -14,56 +16,7 @@ export function SiteHeader() {
         >
           Yanjun He
         </Link>
-        <nav className="flex flex-wrap items-center justify-end gap-x-3.5 gap-y-1 text-xs text-zinc-600 sm:gap-x-6 sm:text-sm">
-          <Link
-            href="/about-me"
-            className="transition-colors hover:text-racing-red"
-          >
-            About
-          </Link>
-          <Link
-            href="/projects"
-            className="transition-colors hover:text-racing-red"
-          >
-            Projects
-          </Link>
-          <Link
-            href="/blogs"
-            className="transition-colors hover:text-racing-red"
-          >
-            Blogs
-          </Link>
-          <Link
-            href="/contact-me-server-form"
-            className="transition-colors hover:text-racing-red"
-          >
-            Contact
-          </Link>
-          <Link
-            href="/contact-me"
-            className="transition-colors hover:text-racing-red"
-          >
-            Contact (API)
-          </Link>
-          <Link
-            href="/job-tracker"
-            className="font-semibold text-racing-red transition-colors hover:text-racing-orange"
-          >
-            Job Tracker
-          </Link>
-          <Link
-            href="/explorer"
-            className="font-semibold text-racing-red transition-colors hover:text-racing-orange"
-          >
-            Explorer
-          </Link>
-          <Link
-            href="/milestones"
-            className="font-semibold text-racing-red transition-colors hover:text-racing-orange"
-          >
-            Milestones
-          </Link>
-        </nav>
+        <SiteMenu />
       </div>
     </header>
   );
