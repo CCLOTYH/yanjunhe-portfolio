@@ -12,6 +12,7 @@ type MenuLink = {
   label: string;
   href: string;
   description: string;
+  profile?: keyof typeof RADAR_PROFILES;
 };
 
 type MenuSection = {
@@ -23,8 +24,8 @@ const SECTIONS: MenuSection[] = [
   {
     eyebrow: "Portfolio",
     links: [
-      { number: "01", label: "Home", href: "/", description: "Landing page: hero, toolbox, and featured work from the portfolio." },
-      { number: "02", label: "About me", href: "/about-me", description: "Education, professional experience, exhibitions, skills, and languages." },
+      { number: "01", label: "Home", href: "/", description: "Landing page: hero, toolbox, and featured work from the portfolio.", profile: "about" },
+      { number: "02", label: "About me", href: "/about-me", description: "Education, professional experience, exhibitions, skills, and languages.", profile: "about" },
       { number: "03", label: "Contact", href: "/contact-me-server-form", description: "Get in touch through the server-action contact form." },
       { number: "04", label: "Contact (API)", href: "/contact-me", description: "The same contact form, submitted through the REST API." },
     ],
@@ -32,8 +33,8 @@ const SECTIONS: MenuSection[] = [
   {
     eyebrow: "Projects",
     links: [
-      { number: "05", label: "Projects", href: "/projects", description: "All portfolio projects with their full case studies." },
-      { number: "06", label: "Portfolio Explorer", href: "/explorer", description: "Search projects and explore related experience, skills, and evidence." },
+      { number: "05", label: "Projects", href: "/projects", description: "All portfolio projects with their full case studies.", profile: "projects" },
+      { number: "06", label: "Portfolio Explorer", href: "/explorer", description: "Search projects and explore related experience, skills, and evidence.", profile: "projects" },
       { number: "07", label: "Blogs", href: "/blogs", description: "Published writing, served from the blog API." },
     ],
   },
@@ -55,7 +56,7 @@ const SECTIONS: MenuSection[] = [
   },
 ];
 
-const RADAR_PROFILES: Record<string, RadarDimension[]> = {
+const RADAR_PROFILES = {
   about: [
     { label: "Education", value: 90 },
     { label: "Analytics", value: 86 },
@@ -72,22 +73,7 @@ const RADAR_PROFILES: Record<string, RadarDimension[]> = {
     { label: "Automation", value: 76 },
     { label: "Testing", value: 80 },
   ],
-  experience: [
-    { label: "Delivery", value: 86 },
-    { label: "Analytics", value: 88 },
-    { label: "Teamwork", value: 90 },
-    { label: "Ownership", value: 84 },
-    { label: "Mentoring", value: 72 },
-    { label: "Industry", value: 78 },
-  ],
-};
-
-const SECTION_PROFILES: Record<string, RadarDimension[] | undefined> = {
-  Portfolio: RADAR_PROFILES.about,
-  Projects: RADAR_PROFILES.projects,
-  Tools: RADAR_PROFILES.experience,
-  Management: undefined,
-};
+} satisfies Record<string, RadarDimension[]>;
 
 function previewFor(link: MenuLink | null): MenuPreviewContent | null {
   if (!link) return null;
@@ -97,7 +83,7 @@ function previewFor(link: MenuLink | null): MenuPreviewContent | null {
     title: link.label,
     description: link.description,
     href: link.href,
-    profile: SECTION_PROFILES[eyebrow],
+    profile: link.profile ? RADAR_PROFILES[link.profile] : undefined,
   };
 }
 
