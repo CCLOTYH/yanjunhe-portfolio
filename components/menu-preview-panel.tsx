@@ -35,7 +35,7 @@ export function MenuPreviewPanel({ content }: { content: MenuPreviewContent | nu
       </div>
       <div className="mt-8">
         {content?.profile ? (
-          <div className="menu-preview-swap" key={`radar-${content.eyebrow}`}>
+          <div>
             <CapabilityRadar dimensions={content.profile} />
             <p className="mt-2 text-center font-mono text-[10px] uppercase tracking-wider text-white/40">
               relative emphasis per section — not measured skill scores

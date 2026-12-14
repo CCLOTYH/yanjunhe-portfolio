@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { MenuPreviewPanel, type MenuPreviewContent } from "@/components/menu-preview-panel";
 import type { RadarDimension } from "@/components/capability-radar";
@@ -90,11 +91,17 @@ function previewFor(link: MenuLink | null): MenuPreviewContent | null {
 export function SiteMenu() {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<MenuLink | null>(null);
+  const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
   const [lastPathname, setLastPathname] = useState(pathname);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
   if (pathname !== lastPathname) {
     setLastPathname(pathname);
@@ -165,17 +172,19 @@ export function SiteMenu() {
         Menu
       </button>
 
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal={open}
-        aria-label="Site navigation"
-        aria-hidden={!open}
-        inert={!open}
-        className={`fixed inset-0 z-50 bg-navy transition-opacity duration-300 motion-reduce:transition-none ${
-          open ? "opacity-100" : "pointer-events-none opacity-0"
-        }`}
-      >
+      {mounted &&
+        createPortal(
+          <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal={open}
+            aria-label="Site navigation"
+            aria-hidden={!open}
+            inert={!open}
+            className={`fixed inset-0 z-50 bg-navy transition-opacity duration-300 motion-reduce:transition-none ${
+              open ? "opacity-100" : "pointer-events-none opacity-0"
+            }`}
+          >
         <div
           className={`mx-auto flex h-full max-w-7xl flex-col px-6 py-6 transition-transform duration-300 motion-reduce:transition-none sm:px-10 ${
             open ? "translate-y-0" : "translate-y-4"
@@ -242,7 +251,9 @@ export function SiteMenu() {
             </div>
           </div>
         </div>
-      </div>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
