@@ -179,24 +179,36 @@ export function SiteMenu() {
                 <div key={section.eyebrow} className="mb-8 last:mb-0">
                   <p className="text-xs font-bold uppercase tracking-widest text-racing-orange">{section.eyebrow}</p>
                   <ul className="mt-3 flex flex-col">
-                    {section.links.map((link) => (
-                      <li key={link.href}>
-                        <Link
-                          href={link.href}
-                          onClick={close}
-                          onMouseEnter={() => setActive(link)}
-                          onFocus={() => setActive(link)}
-                          className={`group flex items-baseline gap-4 rounded-xl px-3 py-2 transition-colors hover:bg-white/5 ${
-                            active?.href === link.href ? "bg-white/5" : ""
-                          }`}
-                        >
-                          <span className="font-mono text-sm text-racing-orange">{link.number}</span>
-                          <span className="text-2xl font-semibold tracking-tight text-white transition-colors group-hover:text-racing-orange sm:text-3xl">
-                            {link.label}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
+                    {section.links.map((link) => {
+                      const isCurrent =
+                        pathname === link.href ||
+                        (link.href !== "/" && pathname.startsWith(link.href + "/"));
+                      return (
+                        <li key={link.href}>
+                          <Link
+                            href={link.href}
+                            onClick={close}
+                            aria-current={isCurrent ? "page" : undefined}
+                            onMouseEnter={() => setActive(link)}
+                            onFocus={() => setActive(link)}
+                            className={`group flex items-baseline gap-4 rounded-xl px-3 py-2 transition-colors hover:bg-white/5 ${
+                              isCurrent ? "bg-white/10" : active?.href === link.href ? "bg-white/5" : ""
+                            }`}
+                          >
+                            <span className={`font-mono text-sm ${isCurrent ? "text-racing-red" : "text-racing-orange"}`}>
+                              {link.number}
+                            </span>
+                            <span
+                              className={`text-2xl font-semibold tracking-tight transition-colors group-hover:text-racing-orange sm:text-3xl ${
+                                isCurrent ? "text-racing-orange" : "text-white"
+                              }`}
+                            >
+                              {link.label}
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               ))}

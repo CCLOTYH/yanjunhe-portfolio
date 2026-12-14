@@ -251,6 +251,10 @@ round-trips with corrupted-data handling.
 - The job tracker is per-browser (LocalStorage) and does not sync across
   devices (deferred for the final project).
 - Admin write protection is a shared-token check, not user accounts/roles.
+- Contact submissions remain publicly readable (the midterm contact API has
+  unauthenticated reads, and `/admin/contacts` renders them without sign-in).
+  Menu placement and `noindex` are not treated as protection for this; gating
+  contact reads behind the admin token is a recommended follow-up.
 - Focus-area search matches case-insensitively by scanning stored values;
   scalar-list filters in Prisma have no native case-insensitive mode.
 

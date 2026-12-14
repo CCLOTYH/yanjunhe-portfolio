@@ -46,6 +46,12 @@ Repo: `yanjunhe-portfolio` · Branch: `final/main` · Stack: Next.js 16 · React
 - Integration tests require Docker Postgres (isolated per-suite databases)
 - Shared-token admin auth, not user accounts
 - Job tracker still LocalStorage (deferred per plan); AI integration deferred
+- Contact submissions are publicly readable via `GET /api/contacts` and on
+  `/admin/contacts` (preserved midterm contract). Protection relies on the
+  token-gated **write** endpoints, not on `noindex` or menu omission — gating
+  contact reads is a recommended P2 follow-up.
+- The Management menu section lists admin page URLs by design (P1 navigation
+  spec); the pages hold no secrets and all mutations are token-protected.
 
 ---
 
