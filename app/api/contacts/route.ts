@@ -6,8 +6,8 @@ import {
 } from "@/lib/contact-api";
 import { logApiResponse } from "@/lib/api-logger";
 
-export async function GET(): Promise<Response> {
-  return logApiResponse(await handleContactsGet(), "GET", "/api/contacts");
+export async function GET(request: Request): Promise<Response> {
+  return logApiResponse(await handleContactsGet(request), "GET", "/api/contacts");
 }
 
 export async function POST(request: Request): Promise<Response> {

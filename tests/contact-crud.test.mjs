@@ -16,13 +16,20 @@ const DATA_FILE = () => path.join(storageDir, "contacts.json");
 
 let storageDir;
 
-function request(method, { payload, id } = {}) {
+const ADMIN_TOKEN = "test-admin-token";
+let adminConfigured = true;
+
+function request(method, { payload, id, authorized = true } = {}) {
   const url = id
     ? `http://localhost:3000/api/contacts?id=${encodeURIComponent(id)}`
     : "http://localhost:3000/api/contacts";
+  const headers = { "content-type": "application/json" };
+  if (authorized && adminConfigured) {
+    headers["x-admin-token"] = ADMIN_TOKEN;
+  }
   return new Request(url, {
     method,
-    headers: { "content-type": "application/json" },
+    headers,
     body:
       payload === undefined
         ? undefined
@@ -32,10 +39,15 @@ function request(method, { payload, id } = {}) {
   });
 }
 
-const post = (payload) => handleContactPost(request("POST", { payload }));
+const post = (payload) => handleContactPost(request("POST", { payload, authorized: false }));
 const patch = (payload, id) => handleContactsPatch(request("PATCH", { payload, id }));
 const del = (id) => handleContactsDelete(request("DELETE", { id }));
-const get = () => handleContactsGet();
+const get = () => handleContactsGet(request("GET"));
+const getUnauthorized = (authorized = false) =>
+  handleContactsGet(request("GET", { authorized }));
+const patchUnauthorized = (payload, id) =>
+  handleContactsPatch(request("PATCH", { payload, id, authorized: false }));
+const delUnauthorized = (id) => handleContactsDelete(request("DELETE", { id, authorized: false }));
 
 const EXISTING_RECORD = {
   id: "existing-record-id",
@@ -50,11 +62,15 @@ const postbody = { name: "Jane Tester", email: "jane@example.com", message: "Hel
 beforeEach(() => {
   storageDir = mkdtempSync(path.join(tmpdir(), "contact-crud-test-"));
   process.env.CONTACTS_DATA_DIR = storageDir;
+  process.env.ADMIN_API_TOKEN = ADMIN_TOKEN;
+  adminConfigured = true;
   writeFileSync(DATA_FILE(), JSON.stringify([EXISTING_RECORD], null, 2), "utf8");
 });
 
 afterEach(() => {
   delete process.env.CONTACTS_DATA_DIR;
+  delete process.env.ADMIN_API_TOKEN;
+  adminConfigured = true;
   rmSync(storageDir, { recursive: true, force: true });
 });
 
@@ -72,6 +88,61 @@ test("GET returns saved submissions newest first", async () => {
   assert.equal(contacts.length, 2);
   assert.equal(contacts[0].name, "Jane Tester");
   assert.equal(contacts[1].id, EXISTING_RECORD.id);
+});
+
+test("GET without an admin token returns 401 and never exposes records", async () => {
+  await post(postbody);
+
+  const res = await getUnauthorized();
+  assert.equal(res.status, 401);
+  const body = await res.json();
+  assert.equal(body.ok, false);
+  assert.match(body.error, /admin token/i);
+  const raw = JSON.stringify(body);
+  assert.ok(!raw.includes(postbody.email));
+  assert.ok(!raw.includes(postbody.name));
+  assert.ok(!raw.includes(EXISTING_RECORD.email));
+});
+
+test("GET with a wrong token returns 401", async () => {
+  const res = await handleContactsGet(
+    new Request("http://localhost:3000/api/contacts", {
+      headers: { "x-admin-token": "wrong-token" },
+    }),
+  );
+  assert.equal(res.status, 401);
+});
+
+test("GET returns 503 when ADMIN_API_TOKEN is not configured", async () => {
+  adminConfigured = false;
+  delete process.env.ADMIN_API_TOKEN;
+
+  const res = await getUnauthorized(true);
+  assert.equal(res.status, 503);
+  const body = await res.json();
+  assert.equal(body.ok, false);
+  assert.match(body.error, /ADMIN_API_TOKEN/);
+});
+
+test("unauthorized PATCH and DELETE return 401 and change nothing", async () => {
+  await post(postbody);
+  const contacts = await (await get()).json();
+  const target = contacts.find((c) => c.id !== EXISTING_RECORD.id);
+  const before = readFileSync(DATA_FILE(), "utf8");
+
+  const patched = await patchUnauthorized({ name: "Hacker" }, target.id);
+  assert.equal(patched.status, 401);
+  const deleted = await delUnauthorized(target.id);
+  assert.equal(deleted.status, 401);
+
+  assert.equal(readFileSync(DATA_FILE(), "utf8"), before);
+});
+
+test("POST stays public so both contact forms keep working", async () => {
+  const res = await post(postbody);
+  assert.equal(res.status, 201);
+  const contacts = JSON.parse(readFileSync(DATA_FILE(), "utf8"));
+  assert.equal(contacts.length, 2);
 });
 
 test("every submission has a stable unique id", async () => {

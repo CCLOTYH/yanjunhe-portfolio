@@ -31,6 +31,7 @@ Repo: `yanjunhe-portfolio` · Branch: `final/main` · Stack: Next.js 16 · React
 
 ## 5. Security & privacy
 - [x] Admin writes require `ADMIN_API_TOKEN` (timing-safe); unset → 503, wrong → 401
+- [x] **P1.2 hotfix:** contact reads too — `GET/PATCH/DELETE /api/contacts` require the token; only `POST` (public submission) is open; `/admin/contacts` renders a lock screen and hides records until unlocked
 - [x] Token value never in client bundles or Docker image; `.env` gitignored + dockerignored
 - [x] No private contact data, job applications, or invented URLs in seed data
 - [x] `/admin/*` pages `noindex`
@@ -46,12 +47,8 @@ Repo: `yanjunhe-portfolio` · Branch: `final/main` · Stack: Next.js 16 · React
 - Integration tests require Docker Postgres (isolated per-suite databases)
 - Shared-token admin auth, not user accounts
 - Job tracker still LocalStorage (deferred per plan); AI integration deferred
-- Contact submissions are publicly readable via `GET /api/contacts` and on
-  `/admin/contacts` (preserved midterm contract). Protection relies on the
-  token-gated **write** endpoints, not on `noindex` or menu omission — gating
-  contact reads is a recommended P2 follow-up.
 - The Management menu section lists admin page URLs by design (P1 navigation
-  spec); the pages hold no secrets and all mutations are token-protected.
+  spec); the pages hold no secrets and all admin operations are token-protected.
 
 ---
 

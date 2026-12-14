@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { RacingStripes } from "@/components/racing-stripes";
+import { buttonClasses, ghostButtonClasses, inputClasses } from "@/components/portfolio-admin/shared";
 
-const inputClasses =
-  "w-full rounded-lg border border-navy/20 bg-white px-4 py-2.5 text-charcoal placeholder:text-zinc-400 focus:border-racing-orange focus:outline-none focus:ring-2 focus:ring-racing-orange/30";
+const TOKEN_KEY = "portfolio.admin.token";
 
 const errorClasses = "text-sm font-semibold text-racing-red";
 
@@ -31,6 +31,9 @@ function formatDateTime(iso: string): string {
 }
 
 export function ContactAdmin() {
+  const [token, setToken] = useState<string | null>(null);
+  const [tokenInput, setTokenInput] = useState("");
+  const [tokenError, setTokenError] = useState<string | null>(null);
   const [contacts, setContacts] = useState<Contact[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Contact | null>(null);
@@ -40,25 +43,100 @@ export function ContactAdmin() {
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  const loadContacts = useCallback(async () => {
-    try {
-      const res = await fetch("/api/contacts", { cache: "no-store" });
-      if (!res.ok) {
-        throw new Error(`status ${res.status}`);
+  const apiFetch = useCallback(
+    async (path: string, options: RequestInit = {}) => {
+      const headers: Record<string, string> = {
+        ...((options.headers as Record<string, string>) ?? {}),
+      };
+      if (token) {
+        headers["x-admin-token"] = token;
       }
-      setContacts(await res.json());
+      const res = await fetch(path, { ...options, headers, cache: "no-store" });
+      let body: Record<string, unknown> = {};
+      try {
+        body = await res.json();
+      } catch {
+        body = {};
+      }
+      if (res.status === 401 && token) {
+        sessionStorage.removeItem(TOKEN_KEY);
+        setToken(null);
+        setTokenInput("");
+        setTokenError("Your admin token was rejected. Enter it again.");
+        setContacts(null);
+        setEditing(null);
+      }
+      return { status: res.status, ok: res.ok, body };
+    },
+    [token],
+  );
+
+  const loadContacts = useCallback(async () => {
+    setListError(null);
+    try {
+      const result = await apiFetch("/api/contacts");
+      if (result.status === 503) {
+        setContacts(null);
+        setListError(
+          "Admin access is not configured on this server. Set ADMIN_API_TOKEN to enable the contact admin.",
+        );
+        return;
+      }
+      if (result.status === 401) {
+        setContacts(null);
+        setListError(null);
+        return;
+      }
+      if (!result.ok) {
+        throw new Error(`status ${result.status}`);
+      }
+      setContacts(result.body as unknown as Contact[]);
       setListError(null);
     } catch {
       setContacts(null);
       setListError("Could not load contacts from /api/contacts.");
     }
-  }, []);
+  }, [apiFetch]);
 
   useEffect(() => {
     (async () => {
+      const stored = sessionStorage.getItem(TOKEN_KEY);
+      if (stored) {
+        await Promise.resolve();
+        setToken(stored);
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (!token) {
+      return;
+    }
+    (async () => {
       await loadContacts();
     })();
-  }, [loadContacts]);
+  }, [token, loadContacts]);
+
+  function submitToken(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!tokenInput.trim()) {
+      setTokenError("Enter the admin token (ADMIN_API_TOKEN).");
+      return;
+    }
+    sessionStorage.setItem(TOKEN_KEY, tokenInput.trim());
+    setToken(tokenInput.trim());
+    setTokenError(null);
+    setTokenInput("");
+  }
+
+  function lockAdmin() {
+    sessionStorage.removeItem(TOKEN_KEY);
+    setToken(null);
+    setTokenInput("");
+    setContacts(null);
+    setListError(null);
+    setEditing(null);
+  }
 
   function startEdit(contact: Contact) {
     setEditing(contact);
@@ -90,7 +168,7 @@ export function ContactAdmin() {
     setNotice(null);
 
     try {
-      const res = await fetch(
+      const result = await apiFetch(
         `/api/contacts?id=${encodeURIComponent(editing.id)}`,
         {
           method: "PATCH",
@@ -98,16 +176,19 @@ export function ContactAdmin() {
           body: JSON.stringify(form),
         },
       );
-      const body = await res.json();
 
-      if (res.status === 200 && body.ok) {
-        setNotice(`Message from ${body.contact.name} updated on the server.`);
+      if (result.status === 200 && result.body.ok) {
+        setNotice(
+          `Message from ${(result.body.contact as Contact).name} updated on the server.`,
+        );
         cancelEdit();
         await loadContacts();
-      } else if (res.status === 422 && body.errors) {
-        setErrors(body.errors);
+      } else if (result.status === 422) {
+        setErrors((result.body.errors as FieldErrors) ?? {});
       } else {
-        setFormError(body.error ?? "Something went wrong. Please try again.");
+        setFormError(
+          (result.body.error as string) ?? "Something went wrong. Please try again.",
+        );
       }
     } catch {
       setFormError(
@@ -124,19 +205,20 @@ export function ContactAdmin() {
     setNotice(null);
 
     try {
-      const res = await fetch(`/api/contacts?id=${encodeURIComponent(id)}`, {
+      const result = await apiFetch(`/api/contacts?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
       });
-      const body = await res.json();
 
-      if (res.status === 200 && body.ok) {
+      if (result.status === 200 && result.body.ok) {
         setNotice("Message deleted from the server.");
         if (editing?.id === id) {
           cancelEdit();
         }
         await loadContacts();
       } else {
-        setFormError(body.error ?? "Something went wrong. Please try again.");
+        setFormError(
+          (result.body.error as string) ?? "Something went wrong. Please try again.",
+        );
       }
     } catch {
       setFormError(
@@ -255,14 +337,63 @@ export function ContactAdmin() {
         </div>
       )}
 
+      <div className="rounded-2xl bg-navy p-8">
+        <RacingStripes dark className="mb-4" />
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold text-white">Contact admin — protected reads</h2>
+            <p className="mt-1 text-sm text-white/70">
+              Reading, editing, and deleting submissions requires the admin token
+              (<span className="font-mono text-white/85">ADMIN_API_TOKEN</span>). Public
+              contact forms keep working without it.
+            </p>
+          </div>
+          {token ? (
+            <button type="button" onClick={lockAdmin} className={ghostButtonClasses}>
+              Lock admin
+            </button>
+          ) : (
+            <span className="rounded-full bg-white/10 px-4 py-1.5 text-xs text-white/85">
+              Locked — submissions hidden
+            </span>
+          )}
+        </div>
+        {!token && (
+          <form onSubmit={submitToken} className="mt-6 flex flex-wrap items-end gap-3">
+            <div className="flex min-w-64 flex-1 flex-col gap-1.5">
+              <label htmlFor="contact-admin-token" className="text-sm font-semibold text-white">
+                Admin token
+              </label>
+              <input
+                id="contact-admin-token"
+                name="token"
+                type="password"
+                value={tokenInput}
+                onChange={(event) => setTokenInput(event.target.value)}
+                placeholder="ADMIN_API_TOKEN"
+                autoComplete="off"
+                className={inputClasses}
+              />
+              {tokenError && <p className="text-sm font-semibold text-racing-red">{tokenError}</p>}
+            </div>
+            <button type="submit" className={buttonClasses}>
+              Unlock
+            </button>
+          </form>
+        )}
+      </div>
+
       <div className="overflow-hidden rounded-2xl bg-navy shadow-sm">
         <div className="flex items-center gap-2 bg-white/5 px-4 py-3">
           <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-racing-red" />
           <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-racing-orange" />
           <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-white/40" />
           <span className="ml-2 font-mono text-xs text-white/70">
-            inbox — {sortedContacts.length} submission
-            {sortedContacts.length === 1 ? "" : "s"} · GET /api/contacts
+            inbox —{" "}
+            {token
+              ? `${sortedContacts.length} submission${sortedContacts.length === 1 ? "" : "s"}`
+              : "locked"}{" "}
+            · GET /api/contacts
           </span>
         </div>
         <div aria-live="polite" className="p-6">
@@ -279,7 +410,11 @@ export function ContactAdmin() {
               <p className="text-sm font-medium text-white">{formError}</p>
             </div>
           )}
-          {contacts === null ? (
+          {!token ? (
+            <p className="font-mono text-sm text-white/60">
+              {"// Submissions are hidden. Enter the admin token above\n// to load the inbox from /api/contacts."}
+            </p>
+          ) : contacts === null ? (
             <p className="font-mono text-sm text-white/60">
               {listError ?? "// Loading submissions from the server…"}
             </p>

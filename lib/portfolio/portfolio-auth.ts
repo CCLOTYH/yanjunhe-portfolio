@@ -21,13 +21,16 @@ export function adminTokenFrom(request: Request): string | null {
   return null;
 }
 
-export function requireAdmin(request: Request): Response | null {
+export function requireAdmin(
+  request: Request,
+  operation = "write operations",
+): Response | null {
   const expected = process.env.ADMIN_API_TOKEN;
   if (!expected) {
     return Response.json(
       {
         ok: false,
-        error: "Admin write access is not configured on this server. Set ADMIN_API_TOKEN to enable it.",
+        error: `Admin access for ${operation} is not configured on this server. Set ADMIN_API_TOKEN to enable it.`,
       },
       { status: 503 },
     );
@@ -36,7 +39,7 @@ export function requireAdmin(request: Request): Response | null {
   const provided = adminTokenFrom(request);
   if (!provided || !safeEqual(provided, expected)) {
     return Response.json(
-      { ok: false, error: "Unauthorized. A valid admin token is required for write operations." },
+      { ok: false, error: `Unauthorized. A valid admin token is required for ${operation}.` },
       { status: 401 },
     );
   }

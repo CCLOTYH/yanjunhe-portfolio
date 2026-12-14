@@ -31,7 +31,9 @@ export default function ContactAdminPage() {
           <p className="mt-6 max-w-2xl text-lg leading-8 text-white/70">
             Review, edit, and delete every contact submission. Both contact
             forms write to <span className="font-mono text-white/85">data/contacts.json</span>{" "}
-            through the /api/contacts CRUD API — GET, POST, PATCH, and DELETE.
+            through the /api/contacts CRUD API. Reads, edits, and deletes are
+            protected by the admin token — only public submissions are open to
+            visitors.
           </p>
           <RacingStripes dark className="mt-8" />
         </div>

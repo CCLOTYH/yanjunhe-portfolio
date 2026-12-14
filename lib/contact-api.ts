@@ -1,5 +1,6 @@
 import { saveContact, listContacts, updateContact, deleteContact } from "./contact-store.ts";
 import { validateContact, validateContactPatch } from "./contact-validation.ts";
+import { requireAdmin } from "./portfolio/portfolio-auth.ts";
 
 const SUCCESS_MESSAGE =
   "Thanks, your message has been sent. I will get back to you soon.";
@@ -39,7 +40,11 @@ export async function handleContactPost(request: Request): Promise<Response> {
   return Response.json({ ok: true, message: SUCCESS_MESSAGE }, { status: 201 });
 }
 
-export async function handleContactsGet(): Promise<Response> {
+export async function handleContactsGet(request: Request): Promise<Response> {
+  const unauthorized = requireAdmin(request, "contact reads");
+  if (unauthorized) {
+    return unauthorized;
+  }
   try {
     const contacts = await listContacts();
     return Response.json(contacts, { status: 200 });
@@ -52,6 +57,10 @@ export async function handleContactsGet(): Promise<Response> {
 }
 
 export async function handleContactsPatch(request: Request): Promise<Response> {
+  const unauthorized = requireAdmin(request, "contact updates");
+  if (unauthorized) {
+    return unauthorized;
+  }
   const id = new URL(request.url).searchParams.get("id");
   if (!id) {
     return Response.json(
@@ -93,6 +102,10 @@ export async function handleContactsPatch(request: Request): Promise<Response> {
 }
 
 export async function handleContactsDelete(request: Request): Promise<Response> {
+  const unauthorized = requireAdmin(request, "contact deletions");
+  if (unauthorized) {
+    return unauthorized;
+  }
   const id = new URL(request.url).searchParams.get("id");
   if (!id) {
     return Response.json(
