@@ -1,25 +1,31 @@
-import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import {
-  mkdtempSync,
-  mkdirSync,
-  writeFileSync,
-  readFileSync,
-  rmSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import { execSync } from "node:child_process";
+import { beforeEach, test } from "node:test";
 
-import {
+process.env.DATABASE_URL = "postgresql://portfolio:portfolio_dev@localhost:5432/project_test?schema=public";
+
+const { Client } = await import("pg");
+
+const adminClient = new Client({ connectionString: "postgresql://portfolio:portfolio_dev@localhost:5432/postgres" });
+await adminClient.connect();
+const existing = await adminClient.query("SELECT 1 FROM pg_database WHERE datname = 'project_test'");
+if (existing.rowCount === 0) {
+  await adminClient.query("CREATE DATABASE project_test");
+}
+await adminClient.end();
+
+execSync("npx prisma migrate deploy", {
+  stdio: "pipe",
+  env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL },
+});
+
+const {
   handleProjectsDelete,
   handleProjectsGet,
   handleProjectsPatch,
   handleProjectsPost,
-} from "../lib/project-api.ts";
-
-const DATA_FILE = () => path.join(storageDir, "projects.json");
-
-let storageDir;
+} = await import("../lib/project-api.ts");
+const { db } = await import("../src/prisma/db.ts");
 
 function request(method, { payload, slug } = {}) {
   const url = slug
@@ -70,16 +76,22 @@ const validProject = {
   },
 };
 
-beforeEach(() => {
-  storageDir = mkdtempSync(path.join(tmpdir(), "project-api-test-"));
-  process.env.PROJECTS_DATA_DIR = storageDir;
-  mkdirSync(storageDir, { recursive: true });
-  writeFileSync(DATA_FILE(), JSON.stringify([EXISTING_PROJECT], null, 2), "utf8");
-});
-
-afterEach(() => {
-  delete process.env.PROJECTS_DATA_DIR;
-  rmSync(storageDir, { recursive: true, force: true });
+beforeEach(async () => {
+  await db.$executeRawUnsafe('TRUNCATE "Project", "ProjectSkill", "Evidence" CASCADE');
+  await db.project.create({
+    data: {
+      slug: EXISTING_PROJECT.slug,
+      number: EXISTING_PROJECT.number,
+      category: EXISTING_PROJECT.category,
+      title: EXISTING_PROJECT.title,
+      description: EXISTING_PROJECT.description,
+      focusAreas: EXISTING_PROJECT.focusAreas,
+      href: EXISTING_PROJECT.href,
+      background: EXISTING_PROJECT.details.background,
+      objectives: EXISTING_PROJECT.details.objectives,
+      approach: EXISTING_PROJECT.details.approach,
+    },
+  });
 });
 
 test("GET returns stored projects", async () => {
@@ -164,8 +176,8 @@ test("PATCH updates a single field and keeps slug, href, and other fields", asyn
   assert.equal(body.project.href, EXISTING_PROJECT.href);
   assert.ok(body.project.updatedAt);
 
-  const stored = JSON.parse(readFileSync(DATA_FILE(), "utf8"));
-  assert.equal(stored[0].details.background, EXISTING_PROJECT.details.background);
+  const stored = (await (await get()).json())[0];
+  assert.equal(stored.details.background, EXISTING_PROJECT.details.background);
 });
 
 test("PATCH merges details deeply, preserving untouched sections", async () => {
@@ -200,15 +212,16 @@ test("PATCH rejects invalid patches with 422 and saves nothing", async () => {
   const badDetails = await patch({ details: { background: "" } }, "c103-last-mile-delivery");
   assert.equal(badDetails.status, 422);
 
-  const stored = JSON.parse(readFileSync(DATA_FILE(), "utf8"));
-  assert.equal(stored[0].title, EXISTING_PROJECT.title);
+  const stored = (await (await get()).json())[0];
+  assert.equal(stored.title, EXISTING_PROJECT.title);
 });
 
 test("PATCH with an unknown slug returns 404 and saves nothing", async () => {
-  const before = readFileSync(DATA_FILE(), "utf8");
   const res = await patch({ title: "Ghost" }, "missing-slug");
   assert.equal(res.status, 404);
-  assert.equal(readFileSync(DATA_FILE(), "utf8"), before);
+  const projects = await (await get()).json();
+  assert.equal(projects.length, 1);
+  assert.equal(projects[0].title, EXISTING_PROJECT.title);
 });
 
 test("PATCH without a slug returns 400", async () => {
@@ -256,7 +269,18 @@ test("existing project survives the full CRUD cycle untouched", async () => {
   assert.equal(stored.href, EXISTING_PROJECT.href);
   assert.deepEqual(stored.focusAreas, EXISTING_PROJECT.focusAreas);
   assert.deepEqual(stored.details, EXISTING_PROJECT.details);
-  assert.equal(stored.updatedAt, undefined);
+  assert.ok(!Number.isNaN(Date.parse(stored.updatedAt)));
+});
+
+test("GET sorts projects numerically by number", async () => {
+  await post({ ...validProject, title: "Project Ten", number: "10" });
+  await post({ ...validProject, title: "Project Two", number: "02" });
+
+  const projects = await (await get()).json();
+  assert.deepEqual(
+    projects.map((project) => project.number),
+    ["01", "02", "10"],
+  );
 });
 
 test("concurrent creations all persist with unique slugs", async () => {
@@ -299,14 +323,4 @@ test("concurrent mutations keep every record intact", async () => {
   const c103 = projects.find((p) => p.slug === "c103-last-mile-delivery");
   assert.equal(c103.category, "New Category");
   assert.equal(c103.title, EXISTING_PROJECT.title);
-});
-
-test("corrupted storage returns 500 instead of wiping data", async () => {
-  writeFileSync(DATA_FILE(), "{ corrupted", "utf8");
-
-  assert.equal((await get()).status, 500);
-  assert.equal((await post(validProject)).status, 500);
-  assert.equal((await patch({ title: "X" }, "c103-last-mile-delivery")).status, 500);
-  assert.equal((await del("c103-last-mile-delivery")).status, 500);
-  assert.equal(readFileSync(DATA_FILE(), "utf8"), "{ corrupted");
 });

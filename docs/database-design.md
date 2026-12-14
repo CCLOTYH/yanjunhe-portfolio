@@ -85,6 +85,7 @@ erDiagram
 npm run db:up        # docker compose up -d db (postgres:18-alpine, named volume)
 npm run db:migrate   # prisma migrate dev
 npm run db:seed      # prisma db seed -> tsx prisma/seed.ts (idempotent upserts)
+npm run db:setup     # prisma migrate deploy && prisma db seed (clean environments)
 npm run db:smoke     # connectivity + raw read/write through Prisma client
 npm run db:relcheck  # relational query verification (see below)
 ```
@@ -95,6 +96,50 @@ npm run db:relcheck  # relational query verification (see below)
   and the public bio content (education, roles, skill groups from `/about-me`).
   It seeds **no** contact submissions, job applications, or other private data.
   Evidence uses only internal portfolio URLs — no invented external links.
+
+## Authoritative data source (P0.5)
+
+**PostgreSQL is the authoritative source for portfolio Project content.**
+`lib/project-store.ts` now reads/writes the `Project` table through Prisma while
+keeping its original exports, types, and semantics (slug generation + dedupe,
+numeric sort by `number`, deep-merge `details` on update, ISO `updatedAt`
+strings). This means:
+
+- The homepage (`/`), `/projects`, `/projects/[slug]`, and the legacy
+  `/api/projects` contract all serve the same rows as the Explorer
+  (`/api/portfolio/projects`) and the portfolio admin — a record created
+  through either API appears everywhere immediately.
+- `data/projects.json` is no longer read at runtime; it remains the **seed
+  source** for the public project content and is parity-checked by
+  `npm run db:parity` (script `scripts/db-parity.ts`).
+- Blogs, Contacts, Milestones (JSON stores) and the Job Tracker (localStorage)
+  remain unchanged and stay on their existing storage.
+
+## Security notes (P0.5)
+
+- Admin writes on `/api/experiences`, `/api/skills`, `/api/evidence`, and
+  `/api/portfolio/projects` require the `ADMIN_API_TOKEN` env var
+  (`x-admin-token` or `Bearer` header, timing-safe comparison).
+- The token value never appears in client bundles; the Docker image contains
+  no `.env` (excluded via `.dockerignore`). `.next/standalone/.env` is a
+  local build artifact only — it is never served over HTTP.
+- `/admin/*` pages are `noindex`; reads for the visitor workflow are public.
+
+## Remaining risks
+
+- Integration tests (`tests/portfolio-api.test.mjs`, `tests/project-api.test.mjs`)
+  need Docker Postgres running; each uses its own throwaway database
+  (`portfolio_test`, `project_test`), created and migrated automatically.
+- The Prisma client must be generated (`npx prisma generate`) before
+  `npm test` on a fresh clone (the generated output is gitignored).
+- Focus-area search matches case-insensitively by scanning stored values
+  (Prisma scalar-list `has` is case-sensitive); titles/descriptions/categories/slugs
+  use native case-insensitive matching.
+- The legacy fs failure-mode tests for projects (chmod/corrupt-file) were
+  retired with the JSON store; DB error paths (unique constraint, unknown
+  reference, protocol errors) are covered instead.
+- In-memory DB changes (admin edits) are visible immediately on
+  `force-dynamic` pages; no caching layer sits in front of Prisma yet.
 
 ## Seed contents (current)
 
