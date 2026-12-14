@@ -33,7 +33,7 @@ function request(method, { payload, slug } = {}) {
     : "http://localhost:3000/api/projects";
   return new Request(url, {
     method,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "x-admin-token": "test-admin-token" },
     body:
       payload === undefined
         ? undefined
@@ -77,6 +77,7 @@ const validProject = {
 };
 
 beforeEach(async () => {
+  process.env.ADMIN_API_TOKEN = "test-admin-token";
   await db.$executeRawUnsafe('TRUNCATE "Project", "ProjectSkill", "Evidence" CASCADE');
   await db.project.create({
     data: {
@@ -323,4 +324,48 @@ test("concurrent mutations keep every record intact", async () => {
   const c103 = projects.find((p) => p.slug === "c103-last-mile-delivery");
   assert.equal(c103.category, "New Category");
   assert.equal(c103.title, EXISTING_PROJECT.title);
+});
+
+// Authorization must precede parsing, validation, and any storage mutation.
+for (const [method, handler] of [
+  ["POST", handleProjectsPost],
+  ["PATCH", handleProjectsPatch],
+  ["DELETE", handleProjectsDelete],
+]) {
+  for (const mode of ["missing", "wrong", "unconfigured"]) {
+    test(`${method} rejects ${mode} authorization without changing records`, async () => {
+      const records = await (await get()).json();
+      if (mode === "unconfigured") delete process.env.ADMIN_API_TOKEN;
+      const headers = { "content-type": "application/json" };
+      if (mode === "wrong") headers["x-admin-token"] = "wrong-token";
+      if (mode === "unconfigured") headers["x-admin-token"] = "test-admin-token";
+      for (const payload of [validProject, "{ malformed"]) {
+        const response = await handler(new Request(`http://localhost/api/projects?slug=c103-last-mile-delivery`, {
+          method, headers,
+          body: method === "DELETE" ? undefined : typeof payload === "string" ? payload : JSON.stringify(payload),
+        }));
+        assert.equal(response.status, mode === "unconfigured" ? 503 : 401);
+        const body = await response.json();
+        assert.equal(body.ok, false);
+        assert.equal(typeof body.error, "string");
+        assert.deepEqual(await (await get()).json(), records);
+      }
+    });
+  }
+}
+
+test("public projects reads remain available without admin configuration", async () => {
+  delete process.env.ADMIN_API_TOKEN;
+  const response = await get();
+  assert.equal(response.status, 200);
+  assert.ok(Array.isArray(await response.json()));
+});
+
+test("projects accepts Bearer authorization for writes", async () => {
+  const response = await handleProjectsPost(new Request("http://localhost/api/projects", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer test-admin-token" },
+    body: JSON.stringify(validProject),
+  }));
+  assert.equal(response.status, 201);
 });

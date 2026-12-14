@@ -1,3 +1,4 @@
+import { requireAdmin } from "./portfolio/portfolio-auth.ts";
 import {
   createBlogPost,
   deleteBlogPost,
@@ -45,6 +46,9 @@ export async function handleBlogsGet(): Promise<Response> {
 }
 
 export async function handleBlogsPost(request: Request): Promise<Response> {
+  const unauthorized = requireAdmin(request);
+  if (unauthorized) return unauthorized;
+
   let body: unknown;
   try {
     body = await request.json();
@@ -119,6 +123,9 @@ function blogSlugFrom(request: Request): string | null {
 }
 
 export async function handleBlogsPatch(request: Request): Promise<Response> {
+  const unauthorized = requireAdmin(request);
+  if (unauthorized) return unauthorized;
+
   const slug = blogSlugFrom(request);
   if (!slug) {
     return Response.json(
@@ -160,6 +167,9 @@ export async function handleBlogsPatch(request: Request): Promise<Response> {
 }
 
 export async function handleBlogsDelete(request: Request): Promise<Response> {
+  const unauthorized = requireAdmin(request);
+  if (unauthorized) return unauthorized;
+
   const slug = blogSlugFrom(request);
   if (!slug) {
     return Response.json(

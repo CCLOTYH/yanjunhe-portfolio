@@ -21,7 +21,7 @@ const post = (payload) =>
   handleBlogsPost(
     new Request("http://localhost:3000/api/blogs", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-admin-token": "test-admin-token" },
       body: typeof payload === "string" ? payload : JSON.stringify(payload),
     }),
   );
@@ -29,11 +29,13 @@ const post = (payload) =>
 const get = () => handleBlogsGet();
 
 beforeEach(() => {
+  process.env.ADMIN_API_TOKEN = "test-admin-token";
   storageDir = mkdtempSync(path.join(tmpdir(), "blog-api-test-"));
   process.env.BLOGS_DATA_DIR = storageDir;
 });
 
 afterEach(() => {
+  delete process.env.ADMIN_API_TOKEN;
   delete process.env.BLOGS_DATA_DIR;
   rmSync(storageDir, { recursive: true, force: true });
 });

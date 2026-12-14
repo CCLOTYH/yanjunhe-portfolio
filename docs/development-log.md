@@ -84,3 +84,38 @@ taken before any database work (`backups/json-snapshot-20261212/`, gitignored).
   edit survives a seed rerun; parity restored afterwards.
 - README rewritten (fresh-clone setup, env vars, Docker, migrations, tests,
   URLs); architecture + workflows documented; submission checklist added.
+
+
+## Security handoff review — 2026-12-14 (after P2.1.1)
+
+- Confirmed anonymous POST/PATCH/DELETE access in Blog and legacy Project
+  handlers and POST/PUT/PATCH/DELETE access in Milestone handlers. The legacy
+  Project endpoint could mutate the same PostgreSQL rows as the protected
+  `/api/portfolio/projects` endpoint.
+- Reused `requireAdmin` before parsing or storage: missing/rejected credentials
+  return 401, unconfigured admin access returns 503. Authorized CRUD payloads,
+  status codes, identifiers, and storage implementations remain unchanged.
+- Retained public GET for Blogs, Projects, and the existing Milestone demo.
+  Milestones are not private storage. Contact GET/PATCH/DELETE remain protected;
+  both public contact POST endpoints and the Server Action remain unchanged.
+- Added a shared password field and authenticated write helper to Blog admin,
+  Project admin, and Milestone manager. Tokens remain in component memory and
+  clear on rejection/unmount. Public reads do not send credentials.
+- Forwarded ADMIN_API_TOKEN into the Compose app at runtime (no secret values
+  committed). No database schema or migration changes.
+- Verified lifecycle source: Contact API form POSTs `/api/contacts` →
+  `handleContactPost` → `validateContact` → `saveContact` → queued atomic
+  temp-file/rename write to `data/contacts.json` → 201; malformed JSON 400,
+  invalid fields 422, storage failure 500. `/api/contact` is the legacy POST
+  alias; the Server Action calls shared validation/storage directly.
+- Corrected README Project-storage statements, removed duplicate stale test
+  counts, and documented access policy and current verification count.
+- Validation: 155/155 tests pass (36 new authorization regressions); TypeScript
+  `npx tsc --noEmit --incremental false`, ESLint, and production build pass.
+  Existing authorized CRUD tests now supply credentials. New tests cover all
+  ten protected method/endpoint combinations with missing/wrong/unconfigured
+  authorization, unchanged records, public reads, and Bearer credentials.
+  Chrome visual checks verified all three management pages load records and
+  display rejection feedback for anonymous writes; no browser records created.
+- Menu/radar animations, visualizations, AI features, production data, and Git
+  remote history were not changed.

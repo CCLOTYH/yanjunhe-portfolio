@@ -21,7 +21,7 @@ function request(method, payload, id) {
     : "http://localhost:3000/api/milestones";
   return new Request(url, {
     method,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "x-admin-token": "test-admin-token" },
     body:
       payload === undefined ? undefined : typeof payload === "string" ? payload : JSON.stringify(payload),
   });
@@ -42,11 +42,13 @@ const validMilestone = {
 };
 
 beforeEach(() => {
+  process.env.ADMIN_API_TOKEN = "test-admin-token";
   storageDir = mkdtempSync(path.join(tmpdir(), "milestone-api-test-"));
   process.env.MILESTONES_DATA_DIR = storageDir;
 });
 
 afterEach(() => {
+  delete process.env.ADMIN_API_TOKEN;
   delete process.env.MILESTONES_DATA_DIR;
   rmSync(storageDir, { recursive: true, force: true });
 });
@@ -268,4 +270,50 @@ test("corrupted storage returns 500 and never crashes", async () => {
 
   const postRes = await post(validMilestone);
   assert.equal(postRes.status, 500);
+});
+
+// Authorization must precede parsing, validation, and any storage mutation.
+for (const [method, handler] of [
+  ["POST", handleMilestonesPost],
+  ["PUT", handleMilestonesPut],
+  ["PATCH", handleMilestonesPatch],
+  ["DELETE", handleMilestonesDelete],
+]) {
+  for (const mode of ["missing", "wrong", "unconfigured"]) {
+    test(`${method} rejects ${mode} authorization without changing records`, async () => {
+      await post(validMilestone);
+      const records = await (await get()).json();
+      if (mode === "unconfigured") delete process.env.ADMIN_API_TOKEN;
+      const headers = { "content-type": "application/json" };
+      if (mode === "wrong") headers["x-admin-token"] = "wrong-token";
+      if (mode === "unconfigured") headers["x-admin-token"] = "test-admin-token";
+      for (const payload of [validMilestone, "{ malformed"]) {
+        const response = await handler(new Request(`http://localhost/api/milestones?id=${records[0].id}`, {
+          method, headers,
+          body: method === "DELETE" ? undefined : typeof payload === "string" ? payload : JSON.stringify(payload),
+        }));
+        assert.equal(response.status, mode === "unconfigured" ? 503 : 401);
+        const body = await response.json();
+        assert.equal(body.ok, false);
+        assert.equal(typeof body.error, "string");
+        assert.deepEqual(await (await get()).json(), records);
+      }
+    });
+  }
+}
+
+test("public milestones reads remain available without admin configuration", async () => {
+  delete process.env.ADMIN_API_TOKEN;
+  const response = await get();
+  assert.equal(response.status, 200);
+  assert.ok(Array.isArray(await response.json()));
+});
+
+test("milestones accepts Bearer authorization for writes", async () => {
+  const response = await handleMilestonesPost(new Request("http://localhost/api/milestones", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer test-admin-token" },
+    body: JSON.stringify(validMilestone),
+  }));
+  assert.equal(response.status, 201);
 });

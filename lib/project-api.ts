@@ -1,3 +1,4 @@
+import { requireAdmin } from "./portfolio/portfolio-auth.ts";
 import {
   createProject,
   deleteProject,
@@ -22,6 +23,9 @@ export async function handleProjectsGet(): Promise<Response> {
 }
 
 export async function handleProjectsPost(request: Request): Promise<Response> {
+  const unauthorized = requireAdmin(request);
+  if (unauthorized) return unauthorized;
+
   let body: unknown;
   try {
     body = await request.json();
@@ -49,6 +53,9 @@ export async function handleProjectsPost(request: Request): Promise<Response> {
 }
 
 export async function handleProjectsPatch(request: Request): Promise<Response> {
+  const unauthorized = requireAdmin(request);
+  if (unauthorized) return unauthorized;
+
   const slug = new URL(request.url).searchParams.get("slug");
   if (!slug) {
     return Response.json(
@@ -90,6 +97,9 @@ export async function handleProjectsPatch(request: Request): Promise<Response> {
 }
 
 export async function handleProjectsDelete(request: Request): Promise<Response> {
+  const unauthorized = requireAdmin(request);
+  if (unauthorized) return unauthorized;
+
   const slug = new URL(request.url).searchParams.get("slug");
   if (!slug) {
     return Response.json(

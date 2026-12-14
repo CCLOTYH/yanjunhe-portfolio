@@ -29,9 +29,9 @@ port note below).
 | Variable | Where | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | `.env` (gitignored) | PostgreSQL connection string used by Prisma (app, migrations, seed, tests) |
-| `ADMIN_API_TOKEN` | `.env` (gitignored) | Required by all admin write operations on the final-project APIs; unset = writes disabled (503) |
+| `ADMIN_API_TOKEN` | `.env` (gitignored) | Required by Blog, Project, Milestone, and final-project API writes, plus contact reads/updates/deletes; unset = protected operations disabled (503) |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | `docker-compose.yml` env or `.env` | Compose defaults: `portfolio` / `portfolio_dev` / `portfolio` |
-| `CONTACTS_DATA_DIR` / `BLOGS_DATA_DIR` / `MILESTONES_DATA_DIR` / `PROJECTS_DATA_DIR` | test env only | Redirect legacy JSON stores (used by tests) |
+| `CONTACTS_DATA_DIR` / `BLOGS_DATA_DIR` / `MILESTONES_DATA_DIR` | test env only | Redirect legacy JSON stores (used by tests) |
 
 Never commit `.env`. `.env.example` documents every variable with placeholders.
 
@@ -109,7 +109,8 @@ data and handlers as props to the reusable children
 ### Contact, blog, and project CRUD
 
 All four resources (contacts, blogs, projects, milestones) support full CRUD
-through their API routes, backed by server-side JSON files with atomic writes
+through their API routes. Projects use PostgreSQL through Prisma; contacts,
+blogs, and milestones use server-side JSON files with atomic writes
 (temp file + rename) and an in-process write queue. Slugs/ids are stable
 identifiers: editing a blog title or project title never changes its URL.
 Edits are visible on the public pages after a refresh.
@@ -120,15 +121,28 @@ Edits are visible on the public pages after a refresh.
 | --- | --- | --- |
 | `/api/contacts` | GET, POST, PATCH, DELETE | `id` query parameter for PATCH/DELETE; **GET/PATCH/DELETE require `ADMIN_API_TOKEN`** (P1.2 hotfix) — POST stays public so both contact forms work |
 | `/api/contact` | POST | original single-purpose endpoint (unchanged) |
-| `/api/blogs` | GET, POST, PATCH, DELETE | `slug` query parameter for PATCH/DELETE; slug is stable |
-| `/api/projects` | GET, POST, PATCH, DELETE | `slug` query parameter; slug and `href` generated on POST, immutable on PATCH — **backed by PostgreSQL via Prisma** |
-| `/api/milestones` | GET, POST, PUT, PATCH, DELETE | `id` query parameter; PUT = full update, PATCH = partial update |
+| `/api/blogs` | GET, POST, PATCH, DELETE | Public GET; writes require admin token; `slug` query parameter for PATCH/DELETE; slug is stable |
+| `/api/projects` | GET, POST, PATCH, DELETE | `slug` query parameter; slug and `href` generated on POST, immutable on PATCH — **backed by PostgreSQL via Prisma**; public GET, writes require admin token |
+| `/api/milestones` | GET, POST, PUT, PATCH, DELETE | Public GET for the milestone demo; writes require admin token; `id` query parameter; PUT = full update, PATCH = partial update |
 | `/api/experiences` | GET, POST, PATCH, DELETE | **final:** writes require `ADMIN_API_TOKEN` |
 | `/api/skills` | GET, POST, PATCH, DELETE | **final:** writes require `ADMIN_API_TOKEN` |
 | `/api/evidence` | GET (`?projectId=`, `?skillId=`), POST, PATCH, DELETE | **final:** writes require `ADMIN_API_TOKEN` |
 | `/api/portfolio/projects` | GET (`?q=`, `?skillId=`, `?experienceId=`), POST, PATCH, DELETE | **final:** relationship management (`experienceId`, `skillIds`); writes require `ADMIN_API_TOKEN` |
 
-Semantics shared by all four: valid creates return **201**, updates **200**,
+Blog, Project, and Milestone reads intentionally remain public for the existing
+visitor pages. Milestones are public demo content, **not private operational
+storage**; do not store confidential plans there. Private milestone reads would
+require a separately approved access-policy change. Contact submissions are
+private: GET/PATCH/DELETE remain admin-only, while POST stays public.
+
+Protected operations accept `x-admin-token` or `Authorization: Bearer …` and
+return `{ ok: false, error }` with **401** for a missing/rejected token or **503**
+when `ADMIN_API_TOKEN` is unset. Authorization runs before validation and storage.
+The Blog admin, Project admin, and Milestone manager provide a password field
+for writes; that token is held only in component memory and cleared on rejection
+or unmount. Docker Compose passes the configured token to the app at runtime.
+
+For authorized requests, semantics shared by all four: valid creates return **201**, updates **200**,
 deletes **200**; missing id/slug **400**; unknown id/slug **404**; invalid
 payloads **422** with per-field errors; malformed JSON bodies **400**; storage
 failures **500** without overwriting existing data. Every request is logged
@@ -143,7 +157,9 @@ The site has two contact pages that store to the same file:
   wired through `useActionState` to the Server Action `submitContact`
   (`app/contact-me-server-form/actions.ts`).
 - `/contact-me` renders a fetch-based form (`components/contact-form-fetch.tsx`)
-  that POSTs JSON to `/api/contacts`.
+  that POSTs JSON to `/api/contacts` (the endpoint for the planned lifecycle visualization).
+- `/api/contact` is a legacy POST alias using the same `handleContactPost` handler.
+  The Server Action calls validation/storage directly; it does not POST to either API.
 
 Both paths share validation and storage:
 
@@ -152,7 +168,9 @@ Both paths share validation and storage:
    whitespace, and a dotted domain with nonempty labels.
 2. Invalid input returns per-field errors (re-displayed with the entered
    values); nothing is stored. The APIs return 422 with the same field errors.
-3. Valid input is passed to `saveContact` (`lib/contact-store.ts`); the APIs
+3. Valid input is passed to `saveContact` (`lib/contact-store.ts`), queued in-process,
+   and saved to `data/contacts.json` using a temporary file and atomic rename
+   (not PostgreSQL and not email); the APIs
    return 201 on success and 500 on storage errors.
 4. Success/failure feedback is rendered via `role="status"` / `role="alert"`.
 5. Submissions can be reviewed, edited (PATCH), and removed (DELETE) at
@@ -193,13 +211,14 @@ re-seeded on a fresh database with their URLs intact.
 
 ## Testing
 
-`npm run test` runs 114 tests (Node's built-in `node --test`) across nine
-suites: contact storage, the contact API, contact CRUD, the blog API, blog
+`npm run test` currently passes **155 tests** across nine test files using
+Node's built-in test runner (verified during the security handoff review):
+contact storage, the contact API, contact CRUD, the blog API, blog
 CRUD, the milestone API, the project API, job-tracker LocalStorage, and the
 final-project portfolio API (`tests/portfolio-api.test.mjs`).
 
 - **JSON-file suites** use isolated temp directories (`*_DATA_DIR` env vars);
-  real data in `data/` is never read or modified.
+  real data in `data/` is never modified.
 - **Database suites** (`portfolio-api`, `project-api`) need Docker Postgres
   running. Each creates its own throwaway database (`portfolio_test`,
   `project_test`), applies migrations automatically, and truncates between
@@ -222,25 +241,6 @@ Run `npm run seed:blogs` to create two sample posts (they appear on `/blogs`
 immediately). The script is safe to re-run: posts whose title already exists
 are skipped, and existing posts are never overwritten or removed.
 
-## Testing
-
-`npm run test` runs 104 tests (Node's built-in `node --test`) across seven
-suites: contact storage (`tests/contact-store.test.mjs`), the contact API
-(`tests/contact-api.test.mjs`), contact CRUD (`tests/contact-crud.test.mjs`),
-the blog API (`tests/blog-api.test.mjs`), blog CRUD (`tests/blog-crud.test.mjs`),
-the milestone API (`tests/milestone-api.test.mjs`), the project API
-(`tests/project-api.test.mjs`), and job-tracker LocalStorage
-(`tests/job-tracker-storage.test.mjs`). Tests use isolated temporary
-directories (`CONTACTS_DATA_DIR` / `BLOGS_DATA_DIR` / `MILESTONES_DATA_DIR` /
-`PROJECTS_DATA_DIR`), so real data in `data/` is never read or modified —
-verified by hashing `data/projects.json` before and after a full run. Covered:
-valid persistence, missing-file initialization, malformed/unreadable/invalid
-storage (rejected without overwriting), failed writes (original file
-preserved, no temp-file leftovers), repeated and concurrent submissions,
-existing-data preservation across full CRUD cycles, API status-code semantics
-(201/200/422/400/404/500), unique-slug allocation, and LocalStorage
-round-trips with corrupted-data handling.
-
 ## Known limitations
 
 - Runtime data files are local to the deploying machine; submissions are not
@@ -251,6 +251,7 @@ round-trips with corrupted-data handling.
 - The job tracker is per-browser (LocalStorage) and does not sync across
   devices (deferred for the final project).
 - Admin write protection is a shared-token check, not user accounts/roles.
+  Legacy Blog, Project, and Milestone writes now use the same check.
   Contact reads were also token-gated in P1.2 (`/admin/contacts` shows a lock
   screen until the admin token is entered).
 - Focus-area search matches case-insensitively by scanning stored values;

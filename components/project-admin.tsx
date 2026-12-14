@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminWriteAccess, useAdminWrites } from "@/components/admin-write-access";
+
 import { useCallback, useEffect, useState } from "react";
 
 import { RacingStripes } from "@/components/racing-stripes";
@@ -102,6 +104,7 @@ function errorFor(errors: FieldErrors, key: keyof FieldErrors) {
 }
 
 export function ProjectAdmin() {
+  const { adminFetch, ...access } = useAdminWrites();
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
@@ -154,7 +157,7 @@ export function ProjectAdmin() {
     setNotice(null);
 
     try {
-      const res = await fetch(
+      const res = await adminFetch(
         editingSlug
           ? `/api/projects?slug=${encodeURIComponent(editingSlug)}`
           : "/api/projects",
@@ -198,7 +201,7 @@ export function ProjectAdmin() {
     setNotice(null);
 
     try {
-      const res = await fetch(`/api/projects?slug=${encodeURIComponent(slug)}`, {
+      const res = await adminFetch(`/api/projects?slug=${encodeURIComponent(slug)}`, {
         method: "DELETE",
       });
       const body = await res.json();
@@ -225,6 +228,7 @@ export function ProjectAdmin() {
 
   return (
     <div className="flex flex-col gap-6">
+      <AdminWriteAccess {...access} />
       <div className="overflow-hidden rounded-2xl border border-navy/10 bg-white shadow-sm">
         <div className="flex items-center gap-2 bg-navy px-4 py-3">
           <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-racing-red" />

@@ -27,7 +27,7 @@ function request(method, { payload, slug } = {}) {
     : "http://localhost:3000/api/blogs";
   return new Request(url, {
     method,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "x-admin-token": "test-admin-token" },
     body:
       payload === undefined
         ? undefined
@@ -50,6 +50,7 @@ const EXISTING_POST = {
 };
 
 beforeEach(() => {
+  process.env.ADMIN_API_TOKEN = "test-admin-token";
   storageDir = mkdtempSync(path.join(tmpdir(), "blog-crud-test-"));
   process.env.BLOGS_DATA_DIR = storageDir;
   mkdirSync(storageDir, { recursive: true });
@@ -57,6 +58,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  delete process.env.ADMIN_API_TOKEN;
   delete process.env.BLOGS_DATA_DIR;
   rmSync(storageDir, { recursive: true, force: true });
 });
@@ -196,4 +198,48 @@ test("corrupted storage returns 500 instead of wiping data", async () => {
   assert.equal((await patch({ title: "X" }, "existing-post")).status, 500);
   assert.equal((await del("existing-post")).status, 500);
   assert.equal(readFileSync(DATA_FILE(), "utf8"), "{ corrupted");
+});
+
+// Authorization must precede parsing, validation, and any storage mutation.
+for (const [method, handler] of [
+  ["POST", handleBlogsPost],
+  ["PATCH", handleBlogsPatch],
+  ["DELETE", handleBlogsDelete],
+]) {
+  for (const mode of ["missing", "wrong", "unconfigured"]) {
+    test(`${method} rejects ${mode} authorization without changing records`, async () => {
+      const records = await (await get()).json();
+      if (mode === "unconfigured") delete process.env.ADMIN_API_TOKEN;
+      const headers = { "content-type": "application/json" };
+      if (mode === "wrong") headers["x-admin-token"] = "wrong-token";
+      if (mode === "unconfigured") headers["x-admin-token"] = "test-admin-token";
+      for (const payload of [{ title: "Unauthorized", content: "Must not persist" }, "{ malformed"]) {
+        const response = await handler(new Request(`http://localhost/api/blogs?slug=existing-post`, {
+          method, headers,
+          body: method === "DELETE" ? undefined : typeof payload === "string" ? payload : JSON.stringify(payload),
+        }));
+        assert.equal(response.status, mode === "unconfigured" ? 503 : 401);
+        const body = await response.json();
+        assert.equal(body.ok, false);
+        assert.equal(typeof body.error, "string");
+        assert.deepEqual(await (await get()).json(), records);
+      }
+    });
+  }
+}
+
+test("public blogs reads remain available without admin configuration", async () => {
+  delete process.env.ADMIN_API_TOKEN;
+  const response = await get();
+  assert.equal(response.status, 200);
+  assert.ok(Array.isArray(await response.json()));
+});
+
+test("blogs accepts Bearer authorization for writes", async () => {
+  const response = await handleBlogsPost(new Request("http://localhost/api/blogs", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer test-admin-token" },
+    body: JSON.stringify({ title: "Unauthorized", content: "Must not persist" }),
+  }));
+  assert.equal(response.status, 201);
 });

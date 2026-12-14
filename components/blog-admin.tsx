@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminWriteAccess, useAdminWrites } from "@/components/admin-write-access";
+
 import { useCallback, useEffect, useState } from "react";
 
 import { RacingStripes } from "@/components/racing-stripes";
@@ -30,6 +32,7 @@ function formatDate(iso: string): string {
 }
 
 export function BlogAdmin() {
+  const { adminFetch, ...access } = useAdminWrites();
   const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -91,7 +94,7 @@ export function BlogAdmin() {
     setEditNotice(null);
 
     try {
-      const res = await fetch(
+      const res = await adminFetch(
         `/api/blogs?slug=${encodeURIComponent(editingSlug)}`,
         {
           method: "PATCH",
@@ -129,7 +132,7 @@ export function BlogAdmin() {
     setFormError(null);
 
     try {
-      const res = await fetch(`/api/blogs?slug=${encodeURIComponent(slug)}`, {
+      const res = await adminFetch(`/api/blogs?slug=${encodeURIComponent(slug)}`, {
         method: "DELETE",
       });
       const body = await res.json();
@@ -160,7 +163,7 @@ export function BlogAdmin() {
     setPublished(null);
 
     try {
-      const res = await fetch("/api/blogs", {
+      const res = await adminFetch("/api/blogs", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(form),
@@ -187,6 +190,7 @@ export function BlogAdmin() {
 
   return (
     <>
+      <AdminWriteAccess {...access} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="rounded-2xl border border-navy/10 bg-white p-8 lg:col-span-2">
           <div className="flex items-center gap-2">

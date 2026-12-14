@@ -1,3 +1,4 @@
+import { requireAdmin } from "./portfolio/portfolio-auth.ts";
 import {
   createMilestone,
   deleteMilestone,
@@ -29,6 +30,9 @@ export async function handleMilestonesGet(): Promise<Response> {
 }
 
 export async function handleMilestonesPost(request: Request): Promise<Response> {
+  const unauthorized = requireAdmin(request);
+  if (unauthorized) return unauthorized;
+
   let body: unknown;
   try {
     body = await request.json();
@@ -124,14 +128,23 @@ async function handleUpdate(
 }
 
 export async function handleMilestonesPut(request: Request): Promise<Response> {
+  const unauthorized = requireAdmin(request);
+  if (unauthorized) return unauthorized;
+
   return handleUpdate(request, "full");
 }
 
 export async function handleMilestonesPatch(request: Request): Promise<Response> {
+  const unauthorized = requireAdmin(request);
+  if (unauthorized) return unauthorized;
+
   return handleUpdate(request, "partial");
 }
 
 export async function handleMilestonesDelete(request: Request): Promise<Response> {
+  const unauthorized = requireAdmin(request);
+  if (unauthorized) return unauthorized;
+
   const id = milestoneIdFrom(request);
   if (!id) {
     return Response.json(

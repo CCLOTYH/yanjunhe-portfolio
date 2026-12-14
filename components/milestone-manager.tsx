@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminWriteAccess, useAdminWrites } from "@/components/admin-write-access";
+
 import { useCallback, useEffect, useState } from "react";
 
 import { MilestoneForm } from "@/components/milestone-form";
@@ -19,6 +21,7 @@ const initialForm: MilestoneFormState = {
 };
 
 export function MilestoneManager() {
+  const { adminFetch, ...access } = useAdminWrites();
   const [form, setForm] = useState<MilestoneFormState>(initialForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [errors, setErrors] = useState<MilestoneFieldErrors>({});
@@ -84,7 +87,7 @@ export function MilestoneManager() {
     setSavedNotice(null);
 
     try {
-      const res = await fetch(
+      const res = await adminFetch(
         editingId ? `/api/milestones?id=${encodeURIComponent(editingId)}` : "/api/milestones",
         {
           method: editingId ? "PUT" : "POST",
@@ -123,7 +126,7 @@ export function MilestoneManager() {
     setSavedNotice(null);
 
     try {
-      const res = await fetch(`/api/milestones?id=${encodeURIComponent(id)}`, {
+      const res = await adminFetch(`/api/milestones?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
       });
       const body = await res.json();
@@ -147,6 +150,8 @@ export function MilestoneManager() {
   }
 
   return (
+    <>
+      <AdminWriteAccess {...access} />
     <div className="grid items-start gap-6 lg:grid-cols-2">
       <MilestoneForm
         form={form}
@@ -167,5 +172,6 @@ export function MilestoneManager() {
         onDelete={handleDelete}
       />
     </div>
+    </>
   );
 }
