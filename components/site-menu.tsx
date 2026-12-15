@@ -50,10 +50,10 @@ const SECTIONS: MenuSection[] = [
   {
     eyebrow: "Management",
     links: [
-      { number: "10", label: "Portfolio admin", href: "/admin/portfolio", description: "Manage Experience, Project, Skill, and Evidence in PostgreSQL (token required)." },
-      { number: "11", label: "Projects admin", href: "/admin/projects", description: "Create, edit, and delete portfolio projects." },
-      { number: "12", label: "Blogs admin", href: "/admin/blogs", description: "Publish, edit, and delete blog posts." },
-      { number: "13", label: "Contacts admin", href: "/admin/contacts", description: "Review, edit, and remove contact submissions." },
+      { number: "10", label: "Portfolio admin", href: "/admin/portfolio", description: "Manage Experience, Project, Skill, and Evidence in PostgreSQL (token required).", visualization: "management" },
+      { number: "11", label: "Projects admin", href: "/admin/projects", description: "Create, edit, and delete portfolio projects.", visualization: "management" },
+      { number: "12", label: "Blogs admin", href: "/admin/blogs", description: "Publish, edit, and delete blog posts.", visualization: "management" },
+      { number: "13", label: "Contacts admin", href: "/admin/contacts", description: "Review, edit, and remove contact submissions.", visualization: "management" },
     ],
   },
 ];

@@ -29,7 +29,7 @@ export function MenuPreviewPanel({ content }: { content: MenuPreviewContent | nu
               {content.eyebrow}
             </p>
             <h2 className="mt-5 text-3xl font-semibold tracking-tight text-white">{content.title}</h2>
-            <p className="mt-4 max-w-md text-base leading-8 text-white/70">{content.description}</p>
+            <p className={`mt-4 max-w-md text-base leading-8 text-white/70 ${content.visualization === "management" ? "min-h-16" : ""}`}>{content.description}</p>
           </div>
         ) : (
           <p className="max-w-md text-base leading-8 text-white/50">
@@ -40,7 +40,7 @@ export function MenuPreviewPanel({ content }: { content: MenuPreviewContent | nu
       {content?.visualization || content?.profile ? (
         <MenuMosaic
           preview={{ family: content.visualization ?? "radar", value: content }}
-          render={(shown) => shown.visualization ? <MenuVisualizationStage kind={shown.visualization} /> : shown.profile ? (
+          render={(shown) => shown.visualization ? <MenuVisualizationStage kind={shown.visualization} href={shown.href} /> : shown.profile ? (
             <div className="mt-6 flex min-h-0 flex-1 flex-col">
               <div className="grid min-h-0 flex-1 place-items-center [container-type:size]">
                 <CapabilityRadar dimensions={shown.profile} />

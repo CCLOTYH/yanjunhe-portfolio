@@ -2,9 +2,10 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 
+import { ManagementControlMatrix } from "./management-control-matrix";
 import { ApplicationPipeline, MilestoneMonitor } from "./operational-previews";
 
-export type MenuVisualization = "connection" | "request" | "editorial" | "pipeline" | "milestones";
+export type MenuVisualization = "connection" | "request" | "editorial" | "pipeline" | "milestones" | "management";
 
 const nodes = [
   { x: 50, y: 13 },
@@ -156,7 +157,7 @@ export function EditorialKnowledgeMap() {
   );
 }
 
-export function MenuVisualizationStage({ kind }: { kind: MenuVisualization }) {
+export function MenuVisualizationStage({ kind, href }: { kind: MenuVisualization; href?: string }) {
   return (
     <div className="mt-6 grid min-h-0 flex-1 overflow-auto [container-type:size]">
       <div className="mt-[clamp(0px,calc((100cqh-380px)/3),40px)] w-full max-w-[25.75rem] self-start justify-self-center">
@@ -165,6 +166,7 @@ export function MenuVisualizationStage({ kind }: { kind: MenuVisualization }) {
         {kind === "editorial" && <EditorialKnowledgeMap />}
         {kind === "pipeline" && <ApplicationPipeline />}
         {kind === "milestones" && <MilestoneMonitor />}
+        {kind === "management" && <ManagementControlMatrix href={href} />}
       </div>
     </div>
   );
