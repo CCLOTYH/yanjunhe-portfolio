@@ -42,7 +42,17 @@ Never commit `.env`. `.env.example` documents every variable with placeholders.
 - `db` — `postgres:18-alpine`, data on the named volume `portfolio-postgres-data`
   (survives restarts and rebuilds), healthcheck on `pg_isready`.
 - `app` — multi-stage build (`Dockerfile`, Node 22 alpine, Next.js standalone
-  output), connects to `db` via the compose network, waits for the healthcheck.
+  output), connects to `db` via the Compose network, and waits for the healthcheck.
+  Compose bind-mounts the checkout's `./data` directory at `/app/data`.
+  Contact, blog, and milestone JSON remain on the host across app restarts,
+  container replacement, and image rebuilds.
+
+Existing host JSON files are used as-is. With a fresh checkout, a missing store
+reads as an empty list and the first successful write creates its file. Copy
+any recoverable JSON off an older unmounted app container before replacing it.
+If a file already exists on the host, inspect and reconcile the two copies
+before importing records. Back up the three JSON files as well as the PostgreSQL
+volume. Run only one writer against the JSON directory at a time.
 
 **Port 3000 conflict:** the app service binds host port 3000. If a local
 development server is already running there (`npm run dev`), either stop it or

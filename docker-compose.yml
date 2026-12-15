@@ -29,6 +29,12 @@ services:
       NODE_ENV: production
     ports:
       - "3000:3000"
+    volumes:
+      - type: bind
+        source: ./data
+        target: /app/data
+        bind:
+          create_host_path: false
     depends_on:
       db:
         condition: service_healthy
