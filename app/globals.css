@@ -99,20 +99,20 @@ body {
 .preview-lifecycle::after {
   content: "";
   position: absolute;
-  left: 15px;
-  top: 14px;
+  left: 20px;
+  top: 19px;
   pointer-events: none;
 }
 
 .preview-lifecycle::before {
-  bottom: 14px;
+  bottom: 19px;
   width: 1px;
   background: rgb(255 106 0 / 65%);
 }
 
 .preview-lifecycle::after {
   z-index: 1;
-  left: 13px;
+  left: 18px;
   width: 5px;
   height: 5px;
   border-radius: 50%;
@@ -122,7 +122,7 @@ body {
 
 @keyframes preview-lifecycle-signal {
   10%, 90% { opacity: 1; }
-  to { top: calc(100% - 17px); opacity: 0; }
+  to { top: calc(100% - 22px); opacity: 0; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

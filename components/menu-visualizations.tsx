@@ -5,16 +5,16 @@ import { useEffect, useState, type CSSProperties } from "react";
 export type MenuVisualization = "connection" | "request" | "editorial";
 
 const nodes = [
-  { x: 50, y: 14 },
-  { x: 19, y: 79 },
-  { x: 81, y: 79 },
+  { x: 50, y: 13 },
+  { x: 20, y: 82 },
+  { x: 80, y: 82 },
 ];
 
 const delay = (ms: number) => ({ "--preview-delay": `${ms}ms` }) as CSSProperties;
 
-function Hub({ center, labels }: { center: string; labels: string[] }) {
+function Hub({ center, labels, editorial = false }: { center: string; labels: string[]; editorial?: boolean }) {
   return (
-    <div className="relative h-40 w-full rounded-lg border border-white/10 bg-navy/50">
+    <div className={`relative w-full rounded-lg border border-white/10 bg-navy/50 ${editorial ? "h-64 xl:h-72" : "h-72 xl:h-80"}`}>
       <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute size-full">
         <path d="M0 25H100M0 50H100M0 75H100M25 0V100M50 0V100M75 0V100" stroke="white" opacity=".08" vectorEffect="non-scaling-stroke" />
         {labels.map((_, i) => {
@@ -27,9 +27,9 @@ function Hub({ center, labels }: { center: string; labels: string[] }) {
           );
         })}
       </svg>
-      <span className="absolute left-1/2 top-1/2 -translate-1/2 whitespace-nowrap rounded-full border border-racing-orange bg-navy px-3 py-1.5 font-mono text-xs text-white">{center}</span>
+      <span className="absolute left-1/2 top-1/2 -translate-1/2 whitespace-nowrap rounded-full border border-racing-orange bg-navy px-4 py-2 font-mono text-sm text-white">{center}</span>
       {labels.map((label, i) => (
-        <span key={i} style={{ ...delay(360 + i * 140), left: `${nodes[i].x}%`, top: `${nodes[i].y}%` }} className="preview-node absolute max-w-[34%] -translate-1/2 truncate rounded-md border border-white/25 bg-navy px-2 py-1.5 text-xs text-white">
+        <span key={i} style={{ ...delay(360 + i * 140), left: `${nodes[i].x}%`, top: `${nodes[i].y}%` }} className="preview-node absolute w-max max-w-[36%] -translate-1/2 rounded-md border border-white/25 bg-navy px-2.5 py-2 text-center text-sm leading-tight text-white">
           {label}
         </span>
       ))}
@@ -58,10 +58,10 @@ const stages = [
 export function ApiRequestLifecycle() {
   return (
     <figure className="space-y-3">
-      <ol className="preview-lifecycle relative space-y-1 font-mono text-xs text-white">
+      <ol className="preview-lifecycle relative space-y-1.5 font-mono text-sm text-white">
         {stages.map((stage, i) => (
-          <li key={stage} style={delay(i * 145)} className="preview-node relative flex h-[30px] items-center gap-3 rounded-md border border-white/15 bg-navy/70 px-3">
-            <span aria-hidden="true" className="preview-stage-signal size-1.5 shrink-0 rounded-full bg-racing-orange/60" />
+          <li key={stage} style={delay(i * 145)} className="preview-node relative flex h-10 items-center gap-3.5 rounded-md border border-white/15 bg-navy/70 px-4">
+            <span aria-hidden="true" className="preview-stage-signal size-2 shrink-0 rounded-full bg-racing-orange/60" />
             {stage}
           </li>
         ))}
@@ -106,12 +106,16 @@ export function EditorialKnowledgeMap() {
 
   return (
     <figure className="space-y-3">
-      <Hub center="Knowledge Hub" labels={articles?.map((article) => article.title) ?? []} />
+      <Hub editorial center="Knowledge Hub" labels={articles?.map((article, i) => {
+        if (article.slug === "last-mile-delivery-reflections") return `0${i + 1} Last-Mile Delivery`;
+        if (article.slug === "cloud-computing-notes") return `0${i + 1} Cloud Computing`;
+        return `Article 0${i + 1}`;
+      }) ?? []} />
       {articles?.length ? (
         <ul className="space-y-1 text-xs text-white">
-          {articles.map((article) => (
+          {articles.map((article, i) => (
             <li key={article.slug} className="flex items-start justify-between gap-3">
-              <span className="line-clamp-2 min-w-0 break-words">{article.title}</span>
+              <span className="min-w-0 break-words"><span aria-hidden="true" className="mr-2 font-mono text-racing-orange">0{i + 1}</span>{article.title}</span>
               <time dateTime={article.createdAt} className="shrink-0 font-mono text-white/65">
                 {new Date(article.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}
               </time>
@@ -129,8 +133,8 @@ export function EditorialKnowledgeMap() {
 
 export function MenuVisualizationStage({ kind }: { kind: MenuVisualization }) {
   return (
-    <div className="mt-6 grid min-h-0 flex-1 overflow-auto">
-      <div className="my-auto w-full max-w-[25.75rem] justify-self-center">
+    <div className="mt-6 grid min-h-0 flex-1 overflow-auto [container-type:size]">
+      <div className="mt-[clamp(0px,calc((100cqh-380px)/3),40px)] w-full max-w-[25.75rem] self-start justify-self-center">
         {kind === "connection" && <ConnectionNetwork />}
         {kind === "request" && <ApiRequestLifecycle />}
         {kind === "editorial" && <EditorialKnowledgeMap />}
