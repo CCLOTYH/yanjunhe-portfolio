@@ -13,12 +13,21 @@ const nodes = [
 const delay = (ms: number) => ({ "--preview-delay": `${ms}ms` }) as CSSProperties;
 
 function Hub({ center, labels, editorial = false }: { center: string; labels: string[]; editorial?: boolean }) {
+  const positions = editorial && labels.length === 2
+    ? [{ x: 27, y: 22 }, { x: 74, y: 79 }]
+    : nodes;
+
   return (
-    <div className={`relative w-full rounded-lg border border-white/10 bg-navy/50 ${editorial ? "h-64 xl:h-72" : "h-72 xl:h-80"}`}>
+    <div className={`relative w-full rounded-lg border border-white/10 bg-navy/50 ${editorial ? "h-64 xl:h-[304px]" : "h-72 xl:h-80"}`}>
       <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute size-full">
         <path d="M0 25H100M0 50H100M0 75H100M25 0V100M50 0V100M75 0V100" stroke="white" opacity=".08" vectorEffect="non-scaling-stroke" />
+        <g fill="none" stroke="#7389a9" strokeWidth=".25" opacity=".55">
+          <circle cx="50" cy="50" r="16" />
+          <circle cx="50" cy="50" r="23" strokeDasharray=".7 1.5" />
+          <path d="M50 25v4m0 42v4M25 50h4m42 0h4" />
+        </g>
         {labels.map((_, i) => {
-          const { x, y } = nodes[i];
+          const { x, y } = positions[i];
           return (
             <g key={i} style={delay(i * 140)}>
               <path className="preview-wire" d={`M50 50L${x} ${y}`} pathLength={1} fill="none" stroke="#ff6a00" vectorEffect="non-scaling-stroke" />
@@ -27,9 +36,11 @@ function Hub({ center, labels, editorial = false }: { center: string; labels: st
           );
         })}
       </svg>
-      <span className="absolute left-1/2 top-1/2 -translate-1/2 whitespace-nowrap rounded-full border border-racing-orange bg-navy px-4 py-2 font-mono text-sm text-white">{center}</span>
+      <span className={`absolute left-1/2 top-1/2 grid -translate-1/2 place-items-center rounded-full border border-racing-orange bg-navy text-center font-mono text-white shadow-[0_0_0_5px_#101b32]${editorial ? " size-24 px-2 text-sm" : " size-24 text-3xl font-semibold"}`}>
+        {center}
+      </span>
       {labels.map((label, i) => (
-        <span key={i} style={{ ...delay(360 + i * 140), left: `${nodes[i].x}%`, top: `${nodes[i].y}%` }} className="preview-node absolute w-max max-w-[36%] -translate-1/2 rounded-md border border-white/25 bg-navy px-2.5 py-2 text-center text-sm leading-tight text-white">
+        <span key={i} style={{ ...delay(360 + i * 140), left: `${positions[i].x}%`, top: `${positions[i].y}%` }} className="preview-node absolute w-max max-w-[36%] -translate-1/2 rounded-md border border-white/25 bg-navy px-2.5 py-2 text-center text-sm leading-tight text-white">
           {label}
         </span>
       ))}
@@ -47,25 +58,37 @@ export function ConnectionNetwork() {
 }
 
 const stages = [
-  "Client Form",
-  "POST /api/contacts",
-  "Input Validation",
-  "saveContact",
-  "data/contacts.json",
-  "HTTP Response",
+  { title: "Client Form", detail: "JSON payload", position: "col-start-1 row-start-1" },
+  { title: "POST /api/contacts", position: "col-start-2 row-start-1" },
+  { title: "Input Validation", detail: "validateContact", position: "col-start-2 row-start-2" },
+  { title: "saveContact", detail: "Queue write", position: "col-start-1 row-start-2" },
+  { title: "JSON Storage", detail: "data/contacts.json", position: "col-start-1 row-start-3" },
+  { title: "HTTP Response", detail: "201 Created", position: "col-start-2 row-start-3" },
 ];
+
+const circuitPath = "M25 13H75V50H25V87H75";
 
 export function ApiRequestLifecycle() {
   return (
     <figure className="space-y-3">
-      <ol className="preview-lifecycle relative space-y-1.5 font-mono text-sm text-white">
-        {stages.map((stage, i) => (
-          <li key={stage} style={delay(i * 145)} className="preview-node relative flex h-10 items-center gap-3.5 rounded-md border border-white/15 bg-navy/70 px-4">
-            <span aria-hidden="true" className="preview-stage-signal size-2 shrink-0 rounded-full bg-racing-orange/60" />
-            {stage}
-          </li>
-        ))}
-      </ol>
+      <div className="relative">
+        <ol className="relative grid h-72 grid-cols-2 grid-rows-3 gap-x-10 gap-y-7 xl:h-[328px]">
+          {stages.map(({ title, detail, position }, i) => (
+            <li key={title} style={delay(i * 145)} className={`preview-node z-10 flex min-w-0 flex-col justify-center rounded-lg border bg-navy px-3 ${position}`}>
+              <span className="font-mono text-xs text-racing-orange">0{i + 1}</span>
+              <span className="break-words text-sm font-semibold leading-tight text-white">{title}</span>
+              {detail && <span className="mt-1 break-words font-mono text-xs leading-tight text-white/70">{detail}</span>}
+            </li>
+          ))}
+        </ol>
+        <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="preview-circuit pointer-events-none absolute inset-0 !m-0 size-full">
+          <path d={circuitPath} fill="none" stroke="#b76639" vectorEffect="non-scaling-stroke" />
+          <path d="M49 12L51 13L49 14M74 30L75 32L76 30M51 49L49 50L51 51M24 67L25 69L26 67M49 86L51 87L49 88" fill="none" stroke="#ff6a00" vectorEffect="non-scaling-stroke" />
+          <circle className="preview-circuit-signal" r="1" fill="#ff6a00">
+            <animateMotion dur="725ms" path={circuitPath} fill="remove" />
+          </circle>
+        </svg>
+      </div>
       <figcaption className="space-y-1 text-xs text-white/75">
         <p className="font-mono text-racing-orange">201 Created · ok: true</p>
         <p>Thanks, your message has been sent. I will get back to you soon.</p>
