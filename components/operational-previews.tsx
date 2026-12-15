@@ -52,26 +52,30 @@ export function MilestoneMonitor() {
   }, []);
 
   const summary = result && result !== "unavailable" ? summarizeMilestones(result.records, result.now) : null;
-  const priorities = ["High", "Medium", "Low"] as const;
-  const max = summary ? Math.max(1, ...priorities.map((priority) => summary.priorities[priority])) : 1;
+  const priorities = [
+    ["Critical", "bg-racing-red"],
+    ["High", "bg-racing-orange"],
+    ["Medium", "bg-slate-400"],
+    ["Low", "bg-slate-500"],
+  ] as const;
+  const max = summary ? Math.max(1, ...priorities.map(([priority]) => summary.priorities[priority])) : 1;
   return (
     <figure className="rounded-lg border border-white/15 bg-navy/50 px-5 py-3 text-white">
       <figcaption className="mb-3 text-xs text-white/70">Public demo data{summary ? ` · ${summary.total} active` : ""}</figcaption>
       {summary ? (
         <>
           <h3 className="font-mono text-xs font-semibold tracking-wide">PRIORITY DISTRIBUTION</h3>
-          <ul className="mt-2 grid grid-cols-3 gap-3 text-center text-xs">
-            {priorities.map((priority, i) => (
+          <ul className="mt-2 grid grid-cols-4 gap-3 text-center text-xs">
+            {priorities.map(([priority, color]) => (
               <li key={priority}>
                 <span className="font-mono text-sm tabular-nums">{summary.priorities[priority]}</span>
                 <span aria-hidden="true" className="mx-auto my-1 flex h-9 w-8 items-end overflow-hidden rounded-sm bg-white/10">
-                  <span className={`w-full origin-bottom motion-safe:animate-[preview-bar-up_360ms_ease-out] ${["bg-racing-orange", "bg-slate-400", "bg-slate-500"][i]}`} style={{ height: `${summary.priorities[priority] / max * 100}%` }} />
+                  <span className={`w-full origin-bottom motion-safe:animate-[preview-bar-up_360ms_ease-out] ${color}`} style={{ height: `${summary.priorities[priority] / max * 100}%` }} />
                 </span>
                 {priority}
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-white/70">Critical priority: {summary.priorities.Critical}</p>
           <h3 className="mt-3 border-t border-white/15 pt-3 font-mono text-xs font-semibold tracking-wide">DEADLINE MONITOR</h3>
           <ul className="mt-1 divide-y divide-white/10 text-xs">
             {DEADLINE_LABELS.map((label, i) => (
