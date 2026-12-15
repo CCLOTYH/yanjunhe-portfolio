@@ -1,5 +1,6 @@
 "use client";
 
+import { MenuMosaic } from "@/components/menu-mosaic";
 import { RacingStripes } from "@/components/racing-stripes";
 import { CapabilityRadar, type RadarDimension } from "@/components/capability-radar";
 
@@ -36,26 +37,24 @@ export function MenuPreviewPanel({ content }: { content: MenuPreviewContent | nu
           </p>
         )}
       </div>
-      {content?.visualization ? <MenuVisualizationStage kind={content.visualization} /> : (
-      <div className={content?.profile ? "mt-6 flex min-h-0 flex-1 flex-col" : "mt-8"}>
-        {content?.profile ? (
-          <>
-            <div className="grid min-h-0 flex-1 place-items-center [container-type:size]">
-              <CapabilityRadar dimensions={content.profile} />
+      {content?.visualization || content?.profile ? (
+        <MenuMosaic
+          preview={{ family: content.visualization ?? "radar", value: content }}
+          render={(shown) => shown.visualization ? <MenuVisualizationStage kind={shown.visualization} /> : shown.profile ? (
+            <div className="mt-6 flex min-h-0 flex-1 flex-col">
+              <div className="grid min-h-0 flex-1 place-items-center [container-type:size]">
+                <CapabilityRadar dimensions={shown.profile} />
+              </div>
+              <p className="mt-2 shrink-0 text-center font-mono text-[10px] uppercase tracking-wider text-white/40">
+                relative emphasis per section — not measured skill scores
+              </p>
             </div>
-            <p className="mt-2 shrink-0 text-center font-mono text-[10px] uppercase tracking-wider text-white/40">
-              relative emphasis per section — not measured skill scores
-            </p>
-          </>
-        ) : (
-          <div className="flex h-48 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/25 text-center">
-            <span className="rounded-full bg-white/10 px-3 py-1 font-mono text-xs text-white/60">preview slot</span>
-            <p className="max-w-xs px-4 text-xs leading-5 text-white/45">
-              Reserved for future live visualizations — milestone charts, job-tracker analytics.
-            </p>
-          </div>
-        )}
-      </div>
+          ) : null}
+        />
+      ) : (
+        <div className="mt-8 flex h-48 items-center justify-center rounded-2xl border border-dashed border-white/25 px-4 text-center text-xs text-white/60">
+          {content ? "Open this destination to continue." : "Select a destination to see its preview."}
+        </div>
       )}
     </aside>
   );

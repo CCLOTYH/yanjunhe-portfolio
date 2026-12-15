@@ -107,3 +107,50 @@ body {
   from { visibility: visible; }
   to { visibility: hidden; }
 }
+
+/* The SVG mask cuts the live artwork into independently timed cells. */
+.menu-mask-tile {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+[data-mosaic-phase="deconstruct"] .menu-mask-tile {
+  animation: menu-tile-cut 100ms linear calc(var(--tile-order) * 40ms) both;
+}
+
+[data-mosaic-phase="scramble"] .menu-mask-tile {
+  opacity: 0;
+}
+
+[data-mosaic-phase="reconstruct"] .menu-mask-tile {
+  animation: menu-tile-cut 130ms linear calc((1 - var(--tile-order)) * 50ms) reverse both;
+}
+
+@keyframes menu-tile-cut {
+  from { opacity: 1; transform: none; }
+  65% { opacity: .78; transform: translate(3%, -4%) scale(.76); }
+  to { opacity: 0; transform: translate(6%, -5%) scale(.55); }
+}
+
+.menu-mosaic-mark {
+  opacity: .24;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+[data-mosaic-phase="deconstruct"] .menu-mosaic-mark {
+  animation: menu-mosaic-mark-in 100ms ease-out calc(var(--tile-order) * 40ms) both;
+}
+
+[data-mosaic-phase="reconstruct"] .menu-mosaic-mark {
+  animation: menu-mosaic-mark-in 130ms ease-out calc((1 - var(--tile-order)) * 50ms) reverse both;
+}
+
+@keyframes menu-mosaic-mark-in {
+  from { opacity: 0; transform: scale(.72); }
+  to { opacity: .24; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-mask-tile, .menu-mosaic-mark { animation: none !important; }
+}
