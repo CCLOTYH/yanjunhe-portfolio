@@ -3,11 +3,14 @@
 import { RacingStripes } from "@/components/racing-stripes";
 import { CapabilityRadar, type RadarDimension } from "@/components/capability-radar";
 
+import { MenuVisualizationStage, type MenuVisualization } from "@/components/menu-visualizations";
+
 export type MenuPreviewContent = {
   eyebrow: string;
   title: string;
   description: string;
   href?: string;
+  visualization?: MenuVisualization;
   profile?: RadarDimension[];
 };
 
@@ -33,6 +36,7 @@ export function MenuPreviewPanel({ content }: { content: MenuPreviewContent | nu
           </p>
         )}
       </div>
+      {content?.visualization ? <MenuVisualizationStage kind={content.visualization} /> : (
       <div className={content?.profile ? "mt-6 flex min-h-0 flex-1 flex-col" : "mt-8"}>
         {content?.profile ? (
           <>
@@ -52,6 +56,7 @@ export function MenuPreviewPanel({ content }: { content: MenuPreviewContent | nu
           </div>
         )}
       </div>
+      )}
     </aside>
   );
 }

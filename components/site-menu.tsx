@@ -13,6 +13,7 @@ type MenuLink = {
   label: string;
   href: string;
   description: string;
+  visualization?: MenuPreviewContent["visualization"];
   profile?: keyof typeof RADAR_PROFILES;
 };
 
@@ -27,8 +28,8 @@ const SECTIONS: MenuSection[] = [
     links: [
       { number: "01", label: "Home", href: "/", description: "Landing page: hero, toolbox, and featured work from the portfolio.", profile: "about" },
       { number: "02", label: "About me", href: "/about-me", description: "Education, professional experience, exhibitions, skills, and languages.", profile: "about" },
-      { number: "03", label: "Contact", href: "/contact-me-server-form", description: "Get in touch through the server-action contact form." },
-      { number: "04", label: "Contact (API)", href: "/contact-me", description: "The same contact form, submitted through the REST API." },
+      { number: "03", label: "Contact", href: "/contact-me-server-form", description: "Get in touch through the server-action contact form.", visualization: "connection" },
+      { number: "04", label: "Contact (API)", href: "/contact-me", description: "The same contact form, submitted through the REST API.", visualization: "request" },
     ],
   },
   {
@@ -36,7 +37,7 @@ const SECTIONS: MenuSection[] = [
     links: [
       { number: "05", label: "Projects", href: "/projects", description: "All portfolio projects with their full case studies.", profile: "projects" },
       { number: "06", label: "Portfolio Explorer", href: "/explorer", description: "Search projects and explore related experience, skills, and evidence.", profile: "projects" },
-      { number: "07", label: "Blogs", href: "/blogs", description: "Published writing, served from the blog API." },
+      { number: "07", label: "Blogs", href: "/blogs", description: "Published writing, served from the blog API.", visualization: "editorial" },
     ],
   },
   {
@@ -84,6 +85,7 @@ function previewFor(link: MenuLink | null): MenuPreviewContent | null {
     title: link.label,
     description: link.description,
     href: link.href,
+    visualization: link.visualization,
     profile: link.profile ? RADAR_PROFILES[link.profile] : undefined,
   };
 }

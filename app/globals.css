@@ -52,3 +52,81 @@ body {
     animation: none;
   }
 }
+
+@keyframes preview-wire-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes preview-signal-travel {
+  15%, 80% { opacity: 1; }
+  to { opacity: 0; transform: translate(var(--signal-x), var(--signal-y)); }
+}
+
+@keyframes preview-node-connect {
+  from { border-color: rgb(255 255 255 / 15%); }
+  to { border-color: rgb(255 106 0 / 65%); }
+}
+
+@keyframes preview-stage-flash {
+  45% { background: #ff6a00; box-shadow: 0 0 7px #ff6a00; }
+}
+
+.preview-wire { opacity: .65; }
+.preview-pulse { opacity: 0; }
+.preview-node { border-color: rgb(255 106 0 / 65%); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .preview-wire {
+    stroke-dasharray: 1;
+    animation: preview-wire-draw 360ms ease-out var(--preview-delay) both;
+  }
+
+  .preview-pulse {
+    animation: preview-signal-travel 360ms linear var(--preview-delay) both;
+  }
+
+  .preview-node {
+    animation: preview-node-connect 220ms ease-out var(--preview-delay) both;
+  }
+
+  .preview-stage-signal {
+    animation: preview-stage-flash 280ms ease-out var(--preview-delay);
+  }
+}
+
+.preview-lifecycle::before,
+.preview-lifecycle::after {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 14px;
+  pointer-events: none;
+}
+
+.preview-lifecycle::before {
+  bottom: 14px;
+  width: 1px;
+  background: rgb(255 106 0 / 65%);
+}
+
+.preview-lifecycle::after {
+  z-index: 1;
+  left: 13px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ff6a00;
+  opacity: 0;
+}
+
+@keyframes preview-lifecycle-signal {
+  10%, 90% { opacity: 1; }
+  to { top: calc(100% - 17px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .preview-lifecycle::after {
+    animation: preview-lifecycle-signal 725ms linear;
+  }
+}
