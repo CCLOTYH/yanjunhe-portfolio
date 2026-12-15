@@ -15,7 +15,7 @@ export function MenuPreviewPanel({ content }: { content: MenuPreviewContent | nu
   return (
     <aside
       aria-hidden={content === null}
-      className="flex h-full flex-col justify-between rounded-3xl border border-white/15 bg-white/5 p-10 backdrop-blur-sm"
+      className="flex h-full flex-col justify-between rounded-3xl border border-white/15 bg-white/5 p-7 backdrop-blur-sm"
     >
       <div>
         <RacingStripes dark className="mb-6" />
@@ -33,14 +33,16 @@ export function MenuPreviewPanel({ content }: { content: MenuPreviewContent | nu
           </p>
         )}
       </div>
-      <div className="mt-8">
+      <div className={content?.profile ? "mt-6 flex min-h-0 flex-1 flex-col" : "mt-8"}>
         {content?.profile ? (
-          <div>
-            <CapabilityRadar dimensions={content.profile} />
-            <p className="mt-2 text-center font-mono text-[10px] uppercase tracking-wider text-white/40">
+          <>
+            <div className="grid min-h-0 flex-1 place-items-center [container-type:size]">
+              <CapabilityRadar dimensions={content.profile} />
+            </div>
+            <p className="mt-2 shrink-0 text-center font-mono text-[10px] uppercase tracking-wider text-white/40">
               relative emphasis per section — not measured skill scores
             </p>
-          </div>
+          </>
         ) : (
           <div className="flex h-48 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/25 text-center">
             <span className="rounded-full bg-white/10 px-3 py-1 font-mono text-xs text-white/60">preview slot</span>

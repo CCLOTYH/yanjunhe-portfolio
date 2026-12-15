@@ -8,10 +8,10 @@ export type RadarDimension = {
 };
 
 const WIDTH = 380;
-const HEIGHT = 300;
+const HEIGHT = 340;
 const CENTER_X = WIDTH / 2;
 const CENTER_Y = HEIGHT / 2;
-const RADIUS = 92;
+const RADIUS = 120;
 const LABEL_RADIUS = RADIUS + 32;
 const RING_STEPS = [0.25, 0.5, 0.75, 1];
 const MORPH_MS = 560;
@@ -119,7 +119,7 @@ export function CapabilityRadar({ dimensions }: { dimensions: RadarDimension[] }
   const count = values.length;
 
   return (
-    <div className="relative mx-auto w-full max-w-sm" aria-hidden="true">
+    <div className="relative mx-auto w-[min(100cqw,calc(100cqh*380/340),25.75rem)]" aria-hidden="true">
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="w-full">
         {RING_STEPS.map((step) => (
           <polygon
