@@ -2,7 +2,9 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 
-export type MenuVisualization = "connection" | "request" | "editorial";
+import { ApplicationPipeline, MilestoneMonitor } from "./operational-previews";
+
+export type MenuVisualization = "connection" | "request" | "editorial" | "pipeline" | "milestones";
 
 const nodes = [
   { x: 50, y: 13 },
@@ -161,6 +163,8 @@ export function MenuVisualizationStage({ kind }: { kind: MenuVisualization }) {
         {kind === "connection" && <ConnectionNetwork />}
         {kind === "request" && <ApiRequestLifecycle />}
         {kind === "editorial" && <EditorialKnowledgeMap />}
+        {kind === "pipeline" && <ApplicationPipeline />}
+        {kind === "milestones" && <MilestoneMonitor />}
       </div>
     </div>
   );

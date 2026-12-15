@@ -43,8 +43,8 @@ const SECTIONS: MenuSection[] = [
   {
     eyebrow: "Tools",
     links: [
-      { number: "08", label: "Job Tracker", href: "/job-tracker", description: "Track job applications locally in the browser." },
-      { number: "09", label: "Milestones", href: "/milestones", description: "Plan and manage project milestones through the REST API." },
+      { number: "08", label: "Job Tracker", href: "/job-tracker", description: "Track job applications locally in the browser.", visualization: "pipeline" },
+      { number: "09", label: "Milestones", href: "/milestones", description: "Plan and manage project milestones through the REST API.", visualization: "milestones" },
     ],
   },
   {

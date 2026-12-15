@@ -133,3 +133,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .menu-pixel-group { animation: none !important; }
 }
+
+@keyframes preview-bar-in {
+  from { transform: scaleX(0); }
+}
+
+@keyframes preview-bar-up {
+  from { transform: scaleY(0); }
+}
